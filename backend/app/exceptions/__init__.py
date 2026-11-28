@@ -2,12 +2,10 @@ from app.exceptions.auth import (
     EmailAlreadyRegisteredError,
     EmailAlreadyVerifiedError,
     ExpiredOrRevokedRefreshTokenError,
-    InvalidAccessTokenError,
     InvalidCredentialsError,
     InvalidPasswordResetCodeError,
     InvalidRefreshTokenError,
     InvalidVerificationCodeError,
-    TokenUserNotFoundError,
     TooManyCodesError,
 )
 from app.exceptions.base import (
@@ -55,7 +53,6 @@ __all__ = [
     "EmailAlreadyVerifiedError",
     "ExpiredOrRevokedRefreshTokenError",
     "HerdExistsError",
-    "InvalidAccessTokenError",
     "InvalidCredentialsError",
     "InvalidFirstSeasonYearError",
     "InvalidHerdError",
@@ -71,7 +68,6 @@ __all__ = [
     "ReferenceNotFoundError",
     "SeasonExistsError",
     "SeasonNotFoundError",
-    "TokenUserNotFoundError",
     "TooManyCodesError",
     "UnitNotFoundError",
     "UnsupportedSeasonUpdateError",

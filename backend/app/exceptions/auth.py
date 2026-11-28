@@ -36,11 +36,3 @@ class TooManyCodesError(RateLimitError):
 
 class InvalidPasswordResetCodeError(DomainValidationError):
     """El código no coincide, venció, ya fue usado o se le agotaron los intentos."""
-
-
-class InvalidAccessTokenError(AuthenticationError):
-    """El token de acceso no es válido o no incluye al usuario."""
-
-
-class TokenUserNotFoundError(AuthenticationError):
-    """El usuario indicado en el token de acceso no existe."""
