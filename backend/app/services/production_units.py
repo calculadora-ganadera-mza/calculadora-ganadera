@@ -14,7 +14,7 @@ from sqlalchemy import (
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.orm import Session, aliased
 
-from app.exceptions import InvalidPolygonError
+from app.exceptions.production_units import InvalidPolygonError
 from app.models import ProductionUnit, Scenario, WaterPoint
 from app.models.enums import ProductionSystem
 from app.schemas.production_unit import PolygonGeoJSON

@@ -3,7 +3,7 @@
 import math
 from dataclasses import dataclass
 
-from app.exceptions import NotCalculableError
+from app.exceptions.carrying_capacity import NotCalculableError
 from app.models.enums import CorrectionIndexCode, RangeCondition
 
 

@@ -12,7 +12,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.orm import Session, aliased
 
-from app.exceptions import InvalidWaterPointError, WaterPointNotFoundError
+from app.exceptions.water_points import InvalidWaterPointError, WaterPointNotFoundError
 from app.models import ProductionUnit, WaterPoint
 from app.schemas.water_point import WaterPointInput
 from app.services.production_units import get_user_unit

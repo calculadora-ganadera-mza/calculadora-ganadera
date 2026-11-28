@@ -36,12 +36,12 @@ from app.calculators.water import (
     water_limit,
     water_need,
 )
-from app.exceptions import (
+from app.exceptions.carrying_capacity import (
     CalculationNotFoundError,
     SeasonNotFoundError,
-    UnitNotFoundError,
     UnsupportedSeasonUpdateError,
 )
+from app.exceptions.herds import UnitNotFoundError
 from app.models import (
     AnimalCategory,
     CarryingCapacityCalculation,

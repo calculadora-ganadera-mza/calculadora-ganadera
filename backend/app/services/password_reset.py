@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.email import EmailSender
 from app.core.password import hash_password
-from app.exceptions import InvalidPasswordResetCodeError
+from app.exceptions.auth import InvalidPasswordResetCodeError
 from app.models import PasswordResetCode, User
 from app.services.auth import AuthService, token_hash
 

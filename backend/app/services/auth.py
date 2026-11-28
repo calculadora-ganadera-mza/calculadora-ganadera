@@ -11,7 +11,7 @@ from app.core.config import settings
 from app.core.db import violated_constraint
 from app.core.jwt import create_access_token
 from app.core.password import hash_password, verify_password
-from app.exceptions import (
+from app.exceptions.auth import (
     EmailAlreadyRegisteredError,
     ExpiredOrRevokedRefreshTokenError,
     InvalidCredentialsError,

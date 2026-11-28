@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.email import EmailSender
-from app.exceptions import (
+from app.exceptions.auth import (
     EmailAlreadyVerifiedError,
     InvalidVerificationCodeError,
     TooManyCodesError,

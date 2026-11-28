@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.db import violated_constraint
-from app.exceptions import InvalidFirstSeasonYearError, SeasonExistsError
+from app.exceptions.scenarios import InvalidFirstSeasonYearError, SeasonExistsError
 from app.models import Scenario, Season, User
 from app.schemas.scenario import SeasonRead
 from app.services.parameters import select_parameter

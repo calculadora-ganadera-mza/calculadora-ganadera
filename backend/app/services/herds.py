@@ -3,7 +3,7 @@ from datetime import date
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.exceptions import HerdExistsError, InvalidHerdError, UnitNotFoundError
+from app.exceptions.herds import HerdExistsError, InvalidHerdError, UnitNotFoundError
 from app.models import (
     AnimalCategory,
     HerdCategory,

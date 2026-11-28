@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.exceptions import (
+from app.exceptions.base import (
     AuthenticationError,
     ConflictError,
     DomainValidationError,

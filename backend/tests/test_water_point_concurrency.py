@@ -9,7 +9,8 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from app.exceptions import InvalidPolygonError, InvalidWaterPointError
+from app.exceptions.production_units import InvalidPolygonError
+from app.exceptions.water_points import InvalidWaterPointError
 from app.models import ProductionUnit, Scenario, User, WaterPoint
 from app.schemas.production_unit import PolygonGeoJSON
 from app.schemas.water_point import WaterPointInput

@@ -12,7 +12,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from app.api.deps import CurrentUser, EmailSenderDep, SessionDep
 from app.core.config import settings
-from app.exceptions import (
+from app.exceptions.auth import (
     ExpiredOrRevokedRefreshTokenError,
     InvalidPasswordResetCodeError,
     InvalidVerificationCodeError,

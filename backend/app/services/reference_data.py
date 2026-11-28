@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.db import violated_constraint
-from app.exceptions import (
+from app.exceptions.reference_data import (
     DuplicateCategoryNameError,
     InvalidReferenceValueError,
     ReferenceNotFoundError,
