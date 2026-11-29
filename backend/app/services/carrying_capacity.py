@@ -1,6 +1,5 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
-from datetime import date
 from typing import Annotated
 
 from pydantic import Field, TypeAdapter
@@ -11,30 +10,29 @@ from app.calculators.carrying_capacity import PastureParameters, calculate_pastu
 from app.calculators.current_herd import (
     CALF,
     COW,
+    CowHerd,
+    CowHerdResults,
+    PerHead,
     ScaledHerd,
+    cow_herd_results,
+    current_herd,
     herd_total,
-    herd_with_calves,
+    load_lower_bound,
     load_status,
-    scale_herd,
+    per_head_values,
 )
 from app.calculators.max_breeding_herd import (
     CategoryEquivalents,
     HerdParameters,
     MaxBreedingHerd,
-    annual_equivalents,
-    calculate_max_breeding_herd,
-    replacement_rate_for_calculation,
 )
 from app.calculators.water import (
     CategoryWater,
     WaterParameters,
-    herd_calendar,
-    herd_litres,
+    WaterResults,
     max_herd,
-    months_between,
-    season_litres,
-    water_limit,
-    water_need,
+    seasonal_litres,
+    water_results,
 )
 from app.exceptions.herds import UnitNotFoundError
 from app.models import AnimalCategory
@@ -126,31 +124,6 @@ REPLACEMENT_CALVES_NAME = "Terneras de reposición"
 
 
 @dataclass(frozen=True)
-class CowHerd:
-    """Datos de un rodeo con vacas para sumar las terneras de reposición y armar
-    el rodeo de cría máximo y Mi rodeo ajustado al campo."""
-
-    replacement_rate: float
-    weaning_rate: float
-    early_weaning: bool
-    parameters: HerdParameters
-    equivalents: CategoryEquivalents
-    # Litros por cabeza de cada estación, según el calendario del rodeo
-    summer: CategoryWater
-    winter: CategoryWater
-
-
-@dataclass(frozen=True)
-class PerHead:
-    """EV y litros por día de verano y de invierno por cabeza, por código de
-    categoría."""
-
-    cow_equivalents: dict[str, float]
-    summer_l_day: dict[str, float]
-    winter_l_day: dict[str, float]
-
-
-@dataclass(frozen=True)
 class CalculationParameters:
     """Todos los parámetros de la calculadora, leídos y validados de una sola vez."""
 
@@ -222,36 +195,41 @@ def calculate_with_references(
     cow_herd = (
         read_cow_herd(params, data, categories) if loaded.get(COW, 0) > 0 else None
     )
-    per_head = per_head_values(categories, cow_herd)
+    per_head = per_head_values(category_values(categories), cow_herd)
     current = current_herd(loaded, cow_herd)
     current_cow_equivalents = herd_total(current, per_head.cow_equivalents)
-    water_read, water_warnings = water_results(
+    water_section, water_warnings = water_read(
         water,
-        pasture_limit=pasture_limit,
-        current_cow_equivalents=current_cow_equivalents,
-        summer_l_day=herd_total(current, per_head.summer_l_day),
-        winter_l_day=herd_total(current, per_head.winter_l_day),
+        water_results(
+            refill_l_day=water.refill_l_day,
+            pasture_limit=pasture_limit,
+            current_cow_equivalents=current_cow_equivalents,
+            summer_l_day=herd_total(current, per_head.summer_l_day),
+            winter_l_day=herd_total(current, per_head.winter_l_day),
+        ),
     )
     warnings += water_warnings
     max_cow_equivalents, limited_by = max_herd(
-        pasture_limit, water_read.limit_cow_equivalents
+        pasture_limit, water_section.limit_cow_equivalents
     )
 
     max_breeding_herd = scaled_herd = None
     if cow_herd is not None:
-        max_breeding_herd, scaled_herd, herd_warnings = cow_herd_results(
-            cow_herd,
-            loaded=loaded,
-            current=current,
-            per_head=per_head,
-            pasture_limit=pasture_limit,
-            max_cow_equivalents=max_cow_equivalents,
-            refill_l_day=water.refill_l_day,
-            categories=categories,
+        max_breeding_herd, scaled_herd, herd_warnings = cow_herd_read(
+            cow_herd_results(
+                cow_herd,
+                loaded=loaded,
+                per_head=per_head,
+                pasture_limit=pasture_limit,
+                max_cow_equivalents=max_cow_equivalents,
+                refill_l_day=water.refill_l_day,
+            ),
+            current,
+            categories,
         )
         warnings += herd_warnings
 
-    below = max_cow_equivalents * params.load_threshold
+    below = load_lower_bound(max_cow_equivalents, params.load_threshold)
     result = CarryingCapacityResult(
         area_ha=unit["area_ha"],
         usable_area_ha=unit["usable_area_ha"],
@@ -274,7 +252,7 @@ def calculate_with_references(
                 for index in pasture.indices
             ],
         ),
-        water=water_read,
+        water=water_section,
         max_herd=MaxHerdRead(
             cow_equivalents=max_cow_equivalents, limited_by=limited_by
         ),
@@ -322,11 +300,16 @@ def read_cow_herd(
         # check_herd_rules lo impide: llegar acá es un error de programación
         raise RuntimeError("Rodeo con vacas sin reposición, destete o entore.")
     summer, winter = seasonal_litres(
-        params.water,
-        data.breeding_start,
-        data.early_weaning,
-        params.herd,
-        categories,
+        CategoryWater(
+            **{code: categories[code].summer_water_l_day for code in HERD_CODES}
+        ),
+        CategoryWater(
+            **{code: categories[code].winter_water_l_day for code in HERD_CODES}
+        ),
+        breeding_start=data.breeding_start,
+        early_weaning=data.early_weaning,
+        parameters=params.herd,
+        water=params.water,
     )
     return CowHerd(
         replacement_rate=data.replacement_rate,
@@ -341,16 +324,9 @@ def read_cow_herd(
     )
 
 
-def per_head_values(
-    categories: dict[str, AnimalCategory], cow_herd: CowHerd | None
-) -> PerHead:
-    """EV y litros por cabeza de cada categoría.
-
-    Los animales cargados van con los valores de su categoría. Con vacas, las
-    terneras de reposición van con su EV anual y con los litros de cada
-    estación según el calendario.
-    """
-    per_head = PerHead(
+def category_values(categories: dict[str, AnimalCategory]) -> PerHead:
+    """EV y litros por día de verano y de invierno de la tabla de categorías."""
+    return PerHead(
         cow_equivalents={
             code: category.cow_equivalent for code, category in categories.items()
         },
@@ -361,169 +337,56 @@ def per_head_values(
             code: category.winter_water_l_day for code, category in categories.items()
         },
     )
-    if cow_herd is None:
-        return per_head
-    calf_ev, _ = annual_equivalents(
-        cow_herd.early_weaning, cow_herd.parameters, cow_herd.equivalents
-    )
-    return PerHead(
-        cow_equivalents=per_head.cow_equivalents | {CALF: calf_ev},
-        summer_l_day=per_head.summer_l_day | {CALF: cow_herd.summer.calf},
-        winter_l_day=per_head.winter_l_day | {CALF: cow_herd.winter.calf},
-    )
 
 
-def current_herd(loaded: dict[str, int], cow_herd: CowHerd | None) -> dict[str, int]:
-    """Rodeo actual: los animales cargados y, si hay vacas, sus terneras de
-    reposición."""
-    if cow_herd is None:
-        return loaded
-    return herd_with_calves(
-        loaded,
-        replacement_rate=cow_herd.replacement_rate,
-        weaning_rate=cow_herd.weaning_rate,
-        parameters=cow_herd.parameters,
-    )
-
-
-def water_results(
-    water: AvailableWater,
-    *,
-    pasture_limit: float,
-    current_cow_equivalents: float,
-    summer_l_day: float,
-    winter_l_day: float,
+def water_read(
+    water: AvailableWater, results: WaterResults | None
 ) -> tuple[WaterRead, list[CalculationWarning]]:
-    """Límite por agua y demanda, con los litros por EV del rodeo actual.
+    """El agua en el formato de la API, con sus avisos.
 
-    summer_l_day y winter_l_day son los litros por día del rodeo actual. Sin
-    animales cargados no hay litros por EV: el agua no se evalúa.
+    results vale None si no hay animales cargados: el agua no se evalúa.
     """
-    refill = water.refill_l_day
-    # Sin animales, o con todas las cantidades en 0, los EV suman 0 exacto
-    if current_cow_equivalents == 0:
+    if results is None:
         not_evaluated = WaterRead(
             evaluated=False,
             limit_cow_equivalents=None,
-            refill_l_day=refill,
+            refill_l_day=water.refill_l_day,
             summer_need_l_day=None,
             winter_need_l_day=None,
         )
         return not_evaluated, [WATER_WITHOUT_ANIMALS]
-    limit = None
-    if refill is None:
+    if water.refill_l_day is None:
         warnings = [WATER_WITHOUT_LITRES]
     else:
         warnings = [PARTIAL_WATER_DATA] if water.partial else []
-        limit = water_limit(
-            available_l_day=refill,
-            herd_l_day=summer_l_day,
-            herd_cow_equivalents=current_cow_equivalents,
-        )
     evaluated = WaterRead(
-        evaluated=limit is not None,
-        limit_cow_equivalents=limit,
-        refill_l_day=refill,
-        summer_need_l_day=water_need(
-            limit_cow_equivalents=pasture_limit,
-            herd_l_day=summer_l_day,
-            herd_cow_equivalents=current_cow_equivalents,
-        ),
-        winter_need_l_day=water_need(
-            limit_cow_equivalents=pasture_limit,
-            herd_l_day=winter_l_day,
-            herd_cow_equivalents=current_cow_equivalents,
-        ),
+        evaluated=results.limit_cow_equivalents is not None,
+        limit_cow_equivalents=results.limit_cow_equivalents,
+        refill_l_day=water.refill_l_day,
+        summer_need_l_day=results.summer_need_l_day,
+        winter_need_l_day=results.winter_need_l_day,
     )
     return evaluated, warnings
 
 
-def cow_herd_results(
-    herd: CowHerd,
-    *,
-    loaded: Mapping[str, int],
+def cow_herd_read(
+    results: CowHerdResults,
     current: Mapping[str, int],
-    per_head: PerHead,
-    pasture_limit: float,
-    max_cow_equivalents: float,
-    refill_l_day: float | None,
     categories: dict[str, AnimalCategory],
 ) -> tuple[MaxBreedingHerdRead | None, ScaledHerdRead | None, list[CalculationWarning]]:
-    """Rodeo de cría máximo y Mi rodeo ajustado al campo de un rodeo con vacas.
-
-    El rodeo de cría parte del límite por pasto y Mi rodeo ajustado, del rodeo
-    máximo. Con litros cargados, ninguno de los dos puede pasarse del agua de
-    verano.
-    """
-    _, exceeds = replacement_rate_for_calculation(
-        herd.replacement_rate,
-        herd.weaning_rate,
-        herd.parameters.weaned_calf_female_share,
-    )
-    warnings = [REPLACEMENT_EXCEEDS_FEMALES] if exceeds else []
-    breeding = calculate_max_breeding_herd(
-        limit_cow_equivalents=pasture_limit,
-        replacement_rate=herd.replacement_rate,
-        weaning_rate=herd.weaning_rate,
-        early_weaning=herd.early_weaning,
-        parameters=herd.parameters,
-        equivalents=herd.equivalents,
-        fits=(
-            None
-            if refill_l_day is None
-            else lambda candidate: herd_litres(candidate, herd.summer) <= refill_l_day
-        ),
+    """El rodeo de cría máximo y Mi rodeo ajustado al campo en el formato de la
+    API, con sus avisos."""
+    breeding = results.max_breeding_herd
+    scaled = results.scaled_herd
+    warnings = (
+        [REPLACEMENT_EXCEEDS_FEMALES] if results.replacement_exceeds_females else []
     )
     if breeding is None:
         warnings.append(HERD_DOES_NOT_FIT)
-    scaled = scale_herd(
-        loaded=loaded,
-        limit_cow_equivalents=max_cow_equivalents,
-        replacement_rate=herd.replacement_rate,
-        weaning_rate=herd.weaning_rate,
-        parameters=herd.parameters,
-        cow_equivalents=per_head.cow_equivalents,
-        fits=(
-            None
-            if refill_l_day is None
-            else lambda candidate: (
-                herd_total(candidate, per_head.summer_l_day) <= refill_l_day
-            )
-        ),
-    )
     return (
         None if breeding is None else max_breeding_read(breeding, categories),
         None if scaled is None else scaled_read(scaled, current, categories),
         warnings,
-    )
-
-
-def seasonal_litres(
-    water: WaterParameters,
-    breeding_start: date,
-    early_weaning: bool,
-    parameters: HerdParameters,
-    categories: dict[str, AnimalCategory],
-) -> tuple[CategoryWater, CategoryWater]:
-    """Litros por cabeza en verano e invierno, según el calendario del rodeo."""
-    calendar = herd_calendar(breeding_start, early_weaning, parameters, water)
-    summer = months_between(water.summer_start_month, water.summer_end_month)
-    winter = months_between(water.winter_start_month, water.winter_end_month)
-    return (
-        season_litres(
-            CategoryWater(
-                **{code: categories[code].summer_water_l_day for code in HERD_CODES}
-            ),
-            calendar,
-            summer,
-        ),
-        season_litres(
-            CategoryWater(
-                **{code: categories[code].winter_water_l_day for code in HERD_CODES}
-            ),
-            calendar,
-            winter,
-        ),
     )
 
 
