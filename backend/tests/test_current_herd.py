@@ -291,14 +291,14 @@ def test_the_current_herd_adds_the_replacement_calves():
     assert herd == {"cow": 100, "bull": 4, "calf": 20}
 
 
-def results(refill_l_day, *, limit=10, replacement=0.2):
+def results(refill_l_day, *, pasture_limit=10, max_cow_equivalents=10, replacement=0.2):
     herd = cow_herd(replacement=replacement)
     return cow_herd_results(
         herd,
         loaded={"cow": 10, "bull": 1},
         per_head=per_head_values(TABLE, herd),
-        pasture_limit=limit,
-        max_cow_equivalents=limit,
+        pasture_limit=pasture_limit,
+        max_cow_equivalents=max_cow_equivalents,
         refill_l_day=refill_l_day,
     )
 
@@ -311,11 +311,14 @@ def test_without_litres_only_the_limit_caps_the_herds():
     herds = results(None)
 
     breeding = herds.max_breeding_herd
+    scaled = herds.scaled_herd
+    assert breeding is not None
+    assert scaled is not None
     assert (breeding.cows, breeding.bulls, breeding.heifers) == (7, 1, 1)
     assert breeding.replacement_calves == 1
     assert breeding.cow_equivalents == pytest.approx(9.25)
-    assert herds.scaled_herd.quantities == {"cow": 8, "bull": 1, "calf": 2}
-    assert herds.scaled_herd.cow_equivalents == pytest.approx(9.8)
+    assert scaled.quantities == {"cow": 8, "bull": 1, "calf": 2}
+    assert scaled.cow_equivalents == pytest.approx(9.8)
 
 
 # Con 550 l/día. El rodeo de cría de 7 vacas toma 490 + 65 + 42,5 = 597,5
@@ -327,11 +330,32 @@ def test_with_litres_the_summer_water_caps_the_herds():
     herds = results(550)
 
     breeding = herds.max_breeding_herd
+    scaled = herds.scaled_herd
+    assert breeding is not None
+    assert scaled is not None
     assert (breeding.cows, breeding.bulls, breeding.heifers) == (6, 1, 1)
     assert breeding.replacement_calves == 1
     assert breeding.cow_equivalents == pytest.approx(8.25)
-    assert herds.scaled_herd.quantities == {"cow": 6, "bull": 1, "calf": 1}
-    assert herds.scaled_herd.cow_equivalents == pytest.approx(7.55)
+    assert scaled.quantities == {"cow": 6, "bull": 1, "calf": 1}
+    assert scaled.cow_equivalents == pytest.approx(7.55)
+
+
+# Rodeo máximo de 8 EV con un límite por pasto de 10 EV, sin litros, como
+# cuando limita el agua. El rodeo de cría parte del límite por pasto y queda
+# igual que en el caso sin litros: 7 vacas con 1 de cada uno, 9,25 EV.
+# Mi rodeo ajustado parte del rodeo máximo: el de 8 vacas suma 9,8 EV, el de 7
+# suma 7 + 1,3 + 0,25 = 8,55 y baja a 6 vacas, 1 toro y 1 ternera: 7,55 EV.
+def test_each_herd_starts_from_its_own_limit():
+    herds = results(None, max_cow_equivalents=8)
+
+    breeding = herds.max_breeding_herd
+    scaled = herds.scaled_herd
+    assert breeding is not None
+    assert scaled is not None
+    assert (breeding.cows, breeding.bulls, breeding.heifers) == (7, 1, 1)
+    assert breeding.cow_equivalents == pytest.approx(9.25)
+    assert scaled.quantities == {"cow": 6, "bull": 1, "calf": 1}
+    assert scaled.cow_equivalents == pytest.approx(7.55)
 
 
 # Con 75 % de destete y la mitad hembras hay 0,375 terneras por vaca
@@ -344,7 +368,7 @@ def test_replacement_that_exceeds_the_weaned_females(replacement, exceeds):
 
 def test_no_herds_when_one_cow_with_her_bull_does_not_fit():
     # Una vaca con su toro ya suma 2,3 EV
-    herds = results(None, limit=2)
+    herds = results(None, pasture_limit=2, max_cow_equivalents=2)
 
     assert herds.max_breeding_herd is None
     assert herds.scaled_herd is None
