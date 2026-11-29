@@ -9,6 +9,7 @@ from app.schemas.carrying_capacity import (
     CarryingCapacityResult,
 )
 from app.services import carrying_capacity as service
+from app.services import carrying_capacity_calculations as calculations
 
 router = APIRouter(tags=["carrying-capacity"])
 
@@ -29,7 +30,7 @@ def list_user_calculations(
     user: CurrentUser,
 ) -> list[CarryingCapacityCalculationSummaryRead]:
     """Historial liviano de todos los cálculos guardados del usuario."""
-    return service.list_user_calculations(session, user.id)
+    return calculations.list_user_calculations(session, user.id)
 
 
 @router.get("/production-units/{production_unit_id}/carrying-capacity-calculations")
@@ -40,7 +41,7 @@ def list_calculations(
     season_id: int | None = None,
 ) -> list[CarryingCapacityCalculationRead]:
     """Cálculos guardados del sector, del más reciente al más antiguo."""
-    return service.list_calculations(
+    return calculations.list_calculations(
         session, user.id, production_unit_id, season_id=season_id
     )
 
@@ -56,7 +57,7 @@ def save_calculation(
     user: CurrentUser,
 ) -> CarryingCapacityCalculationRead:
     """Calcula con los datos recibidos y guarda el resultado o la simulación."""
-    saved = service.save_calculation(session, user.id, production_unit_id, data)
+    saved = calculations.save_calculation(session, user.id, production_unit_id, data)
     session.commit()
     return saved
 
@@ -68,7 +69,7 @@ def get_calculation(
     user: CurrentUser,
 ) -> CarryingCapacityCalculationRead:
     """Devuelve un cálculo guardado tal como fue registrado."""
-    return service.get_user_calculation(session, user.id, calculation_id)
+    return calculations.get_user_calculation(session, user.id, calculation_id)
 
 
 @router.delete("/carrying-capacity-calculations/{calculation_id}", status_code=204)
@@ -78,5 +79,5 @@ def delete_calculation(
     user: CurrentUser,
 ) -> None:
     """Elimina un cálculo guardado."""
-    service.delete_calculation(session, user.id, calculation_id)
+    calculations.delete_calculation(session, user.id, calculation_id)
     session.commit()

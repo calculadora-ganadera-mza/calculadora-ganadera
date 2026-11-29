@@ -12,7 +12,7 @@ from app.models import (
     Season,
 )
 from app.models.enums import ProductionSystem
-from app.services.carrying_capacity import read_pasture_parameters
+from app.services.carrying_capacity import read_calculation_parameters
 
 # Cuadrado de unos 100 ha en Mendoza
 POLYGON = {
@@ -171,7 +171,7 @@ def test_missing_reference_parameter_fails(session):
     )
 
     with pytest.raises(LookupError, match="cow_equivalent_dm_intake_kg_year"):
-        read_pasture_parameters(session)
+        read_calculation_parameters(session)
 
 
 # Rodeo de cría máximo. El sector de prueba tiene unas 101,8 ha y, con

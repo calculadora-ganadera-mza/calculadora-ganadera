@@ -116,6 +116,29 @@ def season_litres(
     )
 
 
+def seasonal_litres(
+    summer_litres: CategoryWater,
+    winter_litres: CategoryWater,
+    *,
+    breeding_start: date,
+    early_weaning: bool,
+    parameters: HerdParameters,
+    water: WaterParameters,
+) -> tuple[CategoryWater, CategoryWater]:
+    """Litros por cabeza en verano y en invierno, según el calendario del rodeo.
+
+    summer_litres y winter_litres son los litros de cada categoría en la
+    estación, tal como están en la tabla de categorías.
+    """
+    calendar = herd_calendar(breeding_start, early_weaning, parameters, water)
+    summer = months_between(water.summer_start_month, water.summer_end_month)
+    winter = months_between(water.winter_start_month, water.winter_end_month)
+    return (
+        season_litres(summer_litres, calendar, summer),
+        season_litres(winter_litres, calendar, winter),
+    )
+
+
 def herd_litres(herd: MaxBreedingHerd, litres: CategoryWater) -> float:
     """Litros por día que necesita un rodeo en cantidades enteras."""
     return (
@@ -155,3 +178,56 @@ def max_herd(
     if water_limit is not None and water_limit < pasture_limit:
         return water_limit, LimitedBy.WATER
     return pasture_limit, LimitedBy.PASTURE
+
+
+@dataclass(frozen=True)
+class WaterResults:
+    """Límite por agua y demanda de verano y de invierno, en litros por día.
+
+    El límite vale None si las aguadas no tienen litros cargados.
+    """
+
+    limit_cow_equivalents: float | None
+    summer_need_l_day: float
+    winter_need_l_day: float
+
+
+def water_results(
+    *,
+    refill_l_day: float | None,
+    pasture_limit: float,
+    current_cow_equivalents: float,
+    summer_l_day: float,
+    winter_l_day: float,
+) -> WaterResults | None:
+    """Límite por agua y demanda, con los litros por EV del rodeo actual.
+
+    refill_l_day son los litros que reponen las aguadas, y summer_l_day y
+    winter_l_day, los litros por día del rodeo actual. La demanda es la del
+    límite por pasto. Devuelve None si los EV del rodeo actual suman 0: sin
+    litros por EV, el agua no se evalúa.
+    """
+    # Sin animales, o con todas las cantidades en 0, los EV suman 0 exacto
+    if current_cow_equivalents == 0:
+        return None
+    return WaterResults(
+        limit_cow_equivalents=(
+            None
+            if refill_l_day is None
+            else water_limit(
+                available_l_day=refill_l_day,
+                herd_l_day=summer_l_day,
+                herd_cow_equivalents=current_cow_equivalents,
+            )
+        ),
+        summer_need_l_day=water_need(
+            limit_cow_equivalents=pasture_limit,
+            herd_l_day=summer_l_day,
+            herd_cow_equivalents=current_cow_equivalents,
+        ),
+        winter_need_l_day=water_need(
+            limit_cow_equivalents=pasture_limit,
+            herd_l_day=winter_l_day,
+            herd_cow_equivalents=current_cow_equivalents,
+        ),
+    )
