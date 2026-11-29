@@ -1,4 +1,4 @@
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import date
 
 import pytest
@@ -13,9 +13,11 @@ from app.calculators.water import (
     max_herd,
     months_between,
     season_litres,
+    seasonal_litres,
     stage_months,
     water_limit,
     water_need,
+    water_results,
 )
 from app.models.enums import LimitedBy
 
@@ -37,6 +39,8 @@ WATER = WaterParameters(
 SUMMER = months_between(12, 2)
 # Agua en verano de la tabla de categorías
 SUMMER_LITRES = CategoryWater(cow=70, bull=65, calf=25, heifer=42.5)
+# Agua en invierno de la tabla de categorías
+WINTER_LITRES = CategoryWater(cow=37.5, bull=30, calf=12.5, heifer=20)
 
 
 def test_months_between():
@@ -139,3 +143,56 @@ def test_herd_litres():
 )
 def test_max_herd(water, expected):
     assert max_herd(100, water) == expected
+
+
+# Entore 1/1: terneras de abril a octubre, solo en invierno.
+# Entore 1/11: de febrero a agosto, en verano y en invierno.
+# Entore 1/6: parto 11/3, terneras de septiembre a marzo, solo en verano.
+# Las vaquillonas están todo el año, porque la etapa dura 12 meses.
+@pytest.mark.parametrize(
+    ("breeding_start", "summer_calf", "winter_calf"),
+    [
+        (date(2027, 1, 1), 0, 12.5),
+        (date(2026, 11, 1), 25, 12.5),
+        (date(2026, 6, 1), 25, 0),
+    ],
+)
+def test_seasonal_litres(breeding_start, summer_calf, winter_calf):
+    summer, winter = seasonal_litres(
+        SUMMER_LITRES,
+        WINTER_LITRES,
+        breeding_start=breeding_start,
+        early_weaning=False,
+        parameters=HERD,
+        water=WATER,
+    )
+
+    assert summer == replace(SUMMER_LITRES, calf=summer_calf)
+    assert winter == replace(WINTER_LITRES, calf=winter_calf)
+
+
+def results_for(refill_l_day, cow_equivalents=72):
+    # Rodeo actual que toma 70 L/EV en verano y 40 L/EV en invierno, con un
+    # límite por pasto de 100 EV
+    return water_results(
+        refill_l_day=refill_l_day,
+        pasture_limit=100,
+        current_cow_equivalents=cow_equivalents,
+        summer_l_day=cow_equivalents * 70,
+        winter_l_day=cow_equivalents * 40,
+    )
+
+
+def test_water_is_not_evaluated_without_animals():
+    assert results_for(5000, cow_equivalents=0) is None
+
+
+# 100 EV a 70 y a 40 L/EV necesitan 7.000 y 4.000 l/día, haya o no litros.
+# Con 5.000 l/día el límite es 5.000 / 70 = 71,43 EV; sin litros, no hay límite.
+@pytest.mark.parametrize(("refill_l_day", "limit"), [(None, None), (5000, 71.43)])
+def test_water_results(refill_l_day, limit):
+    results = results_for(refill_l_day)
+
+    assert results.limit_cow_equivalents == pytest.approx(limit, abs=0.01)
+    assert results.summer_need_l_day == pytest.approx(7000)
+    assert results.winter_need_l_day == pytest.approx(4000)

@@ -1,4 +1,5 @@
-"""Rodeo actual: terneras de reposición, termómetro y Mi rodeo ajustado al campo.
+"""Rodeo actual: terneras de reposición, termómetro, rodeo de cría máximo y
+Mi rodeo ajustado al campo.
 
 Los rodeos son cabezas por código de categoría.
 """
@@ -8,13 +9,18 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from app.calculators.max_breeding_herd import (
+    CategoryEquivalents,
     HerdParameters,
+    MaxBreedingHerd,
+    annual_equivalents,
+    calculate_max_breeding_herd,
     exceeds_limit,
     replacement_calves,
     replacement_rate_for_calculation,
     round_half_up,
     weaned_calves,
 )
+from app.calculators.water import CategoryWater, herd_litres
 from app.models.enums import LoadStatus
 
 # Códigos fijos de las categorías con reglas propias
@@ -34,6 +40,12 @@ def load_status(
     if exceeds_limit(below_cow_equivalents, current_cow_equivalents):
         return LoadStatus.BELOW
     return LoadStatus.WITHIN
+
+
+def load_lower_bound(max_cow_equivalents: float, threshold: float) -> float:
+    """EV por debajo de los cuales la carga queda por debajo en el termómetro: el
+    rodeo máximo por el umbral."""
+    return max_cow_equivalents * threshold
 
 
 @dataclass(frozen=True)
@@ -117,3 +129,130 @@ def scale_herd(
             return ScaledHerd(quantities=herd, cow_equivalents=total)
         cows -= 1
     return None
+
+
+@dataclass(frozen=True)
+class CowHerd:
+    """Datos de un rodeo con vacas para sumar las terneras de reposición y armar
+    el rodeo de cría máximo y Mi rodeo ajustado al campo."""
+
+    replacement_rate: float
+    weaning_rate: float
+    early_weaning: bool
+    parameters: HerdParameters
+    equivalents: CategoryEquivalents
+    # Litros por cabeza de cada estación, según el calendario del rodeo
+    summer: CategoryWater
+    winter: CategoryWater
+
+
+@dataclass(frozen=True)
+class PerHead:
+    """EV y litros por día de verano y de invierno por cabeza, por código de
+    categoría."""
+
+    cow_equivalents: dict[str, float]
+    summer_l_day: dict[str, float]
+    winter_l_day: dict[str, float]
+
+
+@dataclass(frozen=True)
+class CowHerdResults:
+    """Rodeo de cría máximo y Mi rodeo ajustado al campo de un rodeo con vacas.
+
+    max_breeding_herd vale None si el campo no alcanza para una vaca con su
+    toro, y scaled_herd, si no entra ni una vaca con su parte de los demás
+    animales.
+    """
+
+    max_breeding_herd: MaxBreedingHerd | None
+    scaled_herd: ScaledHerd | None
+    # Si la reposición pide más terneras que las hembras destetadas
+    replacement_exceeds_females: bool
+
+
+def per_head_values(category_values: PerHead, cow_herd: CowHerd | None) -> PerHead:
+    """EV y litros por cabeza de cada categoría.
+
+    category_values trae los valores de la tabla de categorías. Con vacas, las
+    terneras de reposición van con su EV anual y con los litros de cada
+    estación según el calendario.
+    """
+    if cow_herd is None:
+        return category_values
+    calf_ev, _ = annual_equivalents(
+        cow_herd.early_weaning, cow_herd.parameters, cow_herd.equivalents
+    )
+    return PerHead(
+        cow_equivalents=category_values.cow_equivalents | {CALF: calf_ev},
+        summer_l_day=category_values.summer_l_day | {CALF: cow_herd.summer.calf},
+        winter_l_day=category_values.winter_l_day | {CALF: cow_herd.winter.calf},
+    )
+
+
+def current_herd(loaded: dict[str, int], cow_herd: CowHerd | None) -> dict[str, int]:
+    """Rodeo actual: los animales cargados y, si hay vacas, sus terneras de
+    reposición."""
+    if cow_herd is None:
+        return loaded
+    return herd_with_calves(
+        loaded,
+        replacement_rate=cow_herd.replacement_rate,
+        weaning_rate=cow_herd.weaning_rate,
+        parameters=cow_herd.parameters,
+    )
+
+
+def cow_herd_results(
+    herd: CowHerd,
+    *,
+    loaded: Mapping[str, int],
+    per_head: PerHead,
+    pasture_limit: float,
+    max_cow_equivalents: float,
+    refill_l_day: float | None,
+) -> CowHerdResults:
+    """Rodeo de cría máximo y Mi rodeo ajustado al campo de un rodeo con vacas.
+
+    El rodeo de cría parte del límite por pasto y Mi rodeo ajustado, del rodeo
+    máximo. Con litros cargados, ninguno de los dos puede pasarse del agua de
+    verano.
+    """
+    _, exceeds = replacement_rate_for_calculation(
+        herd.replacement_rate,
+        herd.weaning_rate,
+        herd.parameters.weaned_calf_female_share,
+    )
+    breeding = calculate_max_breeding_herd(
+        limit_cow_equivalents=pasture_limit,
+        replacement_rate=herd.replacement_rate,
+        weaning_rate=herd.weaning_rate,
+        early_weaning=herd.early_weaning,
+        parameters=herd.parameters,
+        equivalents=herd.equivalents,
+        fits=(
+            None
+            if refill_l_day is None
+            else lambda candidate: herd_litres(candidate, herd.summer) <= refill_l_day
+        ),
+    )
+    scaled = scale_herd(
+        loaded=loaded,
+        limit_cow_equivalents=max_cow_equivalents,
+        replacement_rate=herd.replacement_rate,
+        weaning_rate=herd.weaning_rate,
+        parameters=herd.parameters,
+        cow_equivalents=per_head.cow_equivalents,
+        fits=(
+            None
+            if refill_l_day is None
+            else lambda candidate: (
+                herd_total(candidate, per_head.summer_l_day) <= refill_l_day
+            )
+        ),
+    )
+    return CowHerdResults(
+        max_breeding_herd=breeding,
+        scaled_herd=scaled,
+        replacement_exceeds_females=exceeds,
+    )

@@ -1,13 +1,19 @@
 import pytest
 
 from app.calculators.current_herd import (
+    CowHerd,
+    PerHead,
+    cow_herd_results,
+    current_herd,
     herd_total,
     herd_with_calves,
+    load_lower_bound,
     load_status,
+    per_head_values,
     scale_herd,
 )
-from app.calculators.max_breeding_herd import HerdParameters
-from app.calculators.water import max_herd, water_limit
+from app.calculators.max_breeding_herd import CategoryEquivalents, HerdParameters
+from app.calculators.water import CategoryWater, max_herd, water_limit
 from app.models.enums import LimitedBy
 
 # Valores del seed y de las migraciones de la #14 y la #15
@@ -52,6 +58,11 @@ def test_load_status_at_the_water_limit(refill_l_day, expected):
 
 def test_load_status_at_the_computed_lower_boundary():
     assert load_status(0.09, 0.1, 0.1 * 0.9) == "within"
+
+
+def test_load_lower_bound():
+    # Rodeo máximo de 6,75 EV con el umbral de 0,9: 6,075 EV
+    assert load_lower_bound(6.75, 0.9) == pytest.approx(6.075)
 
 
 # Con 5.000 l/día y un límite por pasto de 100 EV, el agua fija el rodeo máximo.
@@ -232,3 +243,108 @@ def test_herd_that_fits_exactly_is_not_lost_to_rounding():
     assert limit < 0.98
     assert herd is not None
     assert herd.quantities == {"cow": 1, "calf": 0}
+
+
+# Valores de la tabla de categorías, por código
+TABLE = PerHead(
+    cow_equivalents={"cow": 1, "bull": 1.3, "heifer": 0.7, "steer": 0.8, "calf": 0.5},
+    summer_l_day={"cow": 70, "bull": 65, "heifer": 42.5, "steer": 42.5, "calf": 25},
+    winter_l_day={"cow": 37.5, "bull": 30, "heifer": 20, "steer": 20, "calf": 12.5},
+)
+
+
+def cow_herd(*, replacement=0.2):
+    # Entore el 1/1 con destete normal: las terneras de reposición están en el
+    # campo de abril a octubre, así que en verano valen 0 litros
+    return CowHerd(
+        replacement_rate=replacement,
+        weaning_rate=0.75,
+        early_weaning=False,
+        parameters=PARAMETERS,
+        equivalents=CategoryEquivalents(cow=1, bull=1.3, calf=0.5, heifer=0.7),
+        summer=CategoryWater(cow=70, bull=65, calf=0, heifer=42.5),
+        winter=CategoryWater(cow=37.5, bull=30, calf=12.5, heifer=20),
+    )
+
+
+def test_without_cows_per_head_values_are_the_table():
+    assert per_head_values(TABLE, None) == TABLE
+
+
+def test_replacement_calves_go_with_their_annual_values():
+    # EV anual con destete normal: 0,5 × (12 − 6) / 12 = 0,25
+    per_head = per_head_values(TABLE, cow_herd())
+
+    assert per_head.cow_equivalents == TABLE.cow_equivalents | {"calf": 0.25}
+    assert per_head.summer_l_day == TABLE.summer_l_day | {"calf": 0}
+    assert per_head.winter_l_day == TABLE.winter_l_day | {"calf": 12.5}
+
+
+def test_without_cows_the_current_herd_is_the_loaded_one():
+    assert current_herd({"steer": 100}, None) == {"steer": 100}
+
+
+def test_the_current_herd_adds_the_replacement_calves():
+    # 100 vacas al 20 %: 20 terneras, menos que las 38 hembras destetadas
+    herd = current_herd({"cow": 100, "bull": 4}, cow_herd())
+
+    assert herd == {"cow": 100, "bull": 4, "calf": 20}
+
+
+def results(refill_l_day, *, limit=10, replacement=0.2):
+    herd = cow_herd(replacement=replacement)
+    return cow_herd_results(
+        herd,
+        loaded={"cow": 10, "bull": 1},
+        per_head=per_head_values(TABLE, herd),
+        pasture_limit=limit,
+        max_cow_equivalents=limit,
+        refill_l_day=refill_l_day,
+    )
+
+
+# Límite de 10 EV. Cada vaca suma 1 + 0,045 × 1,3 + 0,2 × (0,25 + 0,7) =
+# 1,2485 EV. El rodeo de cría parte de 8 vacas, 1 toro, 2 terneras y 2
+# vaquillonas (11,2 EV) y baja a 7 vacas con 1 de cada uno: 9,25 EV.
+# Mi rodeo ajustado parte de 10 vacas y baja a 8, 1 toro y 2 terneras: 9,8 EV.
+def test_without_litres_only_the_limit_caps_the_herds():
+    herds = results(None)
+
+    breeding = herds.max_breeding_herd
+    assert (breeding.cows, breeding.bulls, breeding.heifers) == (7, 1, 1)
+    assert breeding.replacement_calves == 1
+    assert breeding.cow_equivalents == pytest.approx(9.25)
+    assert herds.scaled_herd.quantities == {"cow": 8, "bull": 1, "calf": 2}
+    assert herds.scaled_herd.cow_equivalents == pytest.approx(9.8)
+
+
+# Con 550 l/día. El rodeo de cría de 7 vacas toma 490 + 65 + 42,5 = 597,5
+# l/día y baja a 6 vacas: 420 + 65 + 42,5 = 527,5 l/día y 8,25 EV.
+# Mi rodeo ajustado de 8 vacas toma 560 + 65 = 625 l/día, el de 7 toma 555
+# (las terneras valen 0 en verano) y baja a 6 vacas, 1 toro y 1 ternera:
+# 485 l/día y 7,55 EV.
+def test_with_litres_the_summer_water_caps_the_herds():
+    herds = results(550)
+
+    breeding = herds.max_breeding_herd
+    assert (breeding.cows, breeding.bulls, breeding.heifers) == (6, 1, 1)
+    assert breeding.replacement_calves == 1
+    assert breeding.cow_equivalents == pytest.approx(8.25)
+    assert herds.scaled_herd.quantities == {"cow": 6, "bull": 1, "calf": 1}
+    assert herds.scaled_herd.cow_equivalents == pytest.approx(7.55)
+
+
+# Con 75 % de destete y la mitad hembras hay 0,375 terneras por vaca
+@pytest.mark.parametrize(("replacement", "exceeds"), [(0.375, False), (0.4, True)])
+def test_replacement_that_exceeds_the_weaned_females(replacement, exceeds):
+    herds = results(None, replacement=replacement)
+
+    assert herds.replacement_exceeds_females is exceeds
+
+
+def test_no_herds_when_one_cow_with_her_bull_does_not_fit():
+    # Una vaca con su toro ya suma 2,3 EV
+    herds = results(None, limit=2)
+
+    assert herds.max_breeding_herd is None
+    assert herds.scaled_herd is None
