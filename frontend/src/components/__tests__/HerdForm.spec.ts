@@ -98,9 +98,9 @@ describe('HerdForm', () => {
       .map((l) => l.text())
 
     expect(labels).toEqual(['Vaca', 'Toro', 'Vaquillona'])
-    expect(wrapper.text()).toContain('incluidas las vaquillonas ya entoradas')
-    expect(wrapper.text()).toContain('más de un año que todavía no se entoraron')
-    expect(wrapper.text()).toContain('Los terneros no se cargan')
+    expect(wrapper.text()).toContain('Con o sin ternero.')
+    expect(wrapper.text()).toContain('Sin entorar, de más de un año.')
+    expect(wrapper.text()).toContain('Los terneros los calcula la app.')
   })
 
   it('carga los datos guardados del sector, con porcentajes', async () => {

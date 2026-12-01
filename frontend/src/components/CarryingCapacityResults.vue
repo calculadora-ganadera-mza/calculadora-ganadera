@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { CarryingCapacityResult, LimitedBy } from '@/api/carryingCapacity'
 import LoadThermometer from './LoadThermometer.vue'
 import MaxBreedingHerd from './MaxBreedingHerd.vue'
@@ -22,6 +22,16 @@ const signed = new Intl.NumberFormat('es-AR', {
   maximumFractionDigits: 0,
   signDisplay: 'exceptZero',
 })
+
+// Parte del resultado que se ve. «Datos y cálculo» aparece si la pantalla lo pasa.
+type Tab = 'result' | 'herds' | 'water' | 'details'
+const tab = ref<Tab>('result')
+const TABS: { id: Tab; label: string; short: string }[] = [
+  { id: 'result', label: 'Resultado', short: 'Resultado' },
+  { id: 'herds', label: 'Rodeo que entra', short: 'Rodeo' },
+  { id: 'water', label: 'Agua', short: 'Agua' },
+  { id: 'details', label: 'Datos y cálculo', short: 'Datos' },
+]
 
 const NO_ESTIMATE = 'Sin estimación'
 const NO_DATA = 'Sin datos'
@@ -48,265 +58,326 @@ const waterRows = computed(() => [
 </script>
 
 <template>
-  <section class="kpis" aria-label="Resultados">
-    <div class="kpi">
-      <span class="term">
-        <button type="button" aria-describedby="tip-capacity">Receptividad</button>
-        <span id="tip-capacity" class="tip" role="tooltip">
-          Hectáreas que necesita un EV durante un año, según la lluvia de la campaña anterior y los
-          índices de corrección.
-        </span>
-      </span>
-      <p class="value">
-        {{ oneDecimal.format(result.carrying_capacity_ha_per_cow_equivalent) }}
-        <span class="unit">ha/EV</span>
-      </p>
-      <p class="sub">
-        {{ upToOneDecimal.format(rainfallMm) }} mm de lluvia
-        <span v-if="warning('missing_index')" class="tag warn">Falta un índice</span>
-      </p>
-      <p v-if="warning('missing_index')" class="sub">
-        {{ warning('missing_index')?.message }}
-      </p>
-    </div>
-    <div class="kpi">
-      <span class="term">
-        <button type="button" aria-describedby="tip-pasture">Límite por pasto</button>
-        <span id="tip-pasture" class="tip" role="tooltip">
-          EV que puede alimentar el pasto del sector en un año: superficie aprovechable ÷
-          receptividad.
-        </span>
-      </span>
-      <p class="value">
-        {{ oneDecimal.format(result.pasture_limit_cow_equivalents) }}
-        <span class="unit">EV</span>
-      </p>
-      <p class="sub">{{ oneDecimal.format(result.usable_area_ha) }} ha aprovechables</p>
-    </div>
-    <div class="kpi">
-      <span class="term">
-        <button type="button" aria-describedby="tip-water">Límite por agua</button>
-        <span id="tip-water" class="tip" role="tooltip">
-          EV que pueden tomar agua en verano con lo que reponen por día las aguadas del sector,
-          según los litros por EV del rodeo actual.
-        </span>
-      </span>
-      <template v-if="result.water.evaluated">
-        <p class="value">
-          {{ oneDecimal.format(result.water.limit_cow_equivalents) }}
-          <span class="unit">EV</span>
-        </p>
-        <p class="sub">
-          {{ integer.format(result.water.refill_l_day) }} L/día de reposición
-          <span v-if="warning('partial_water_data')" class="tag warn">Datos parciales</span>
-        </p>
-        <p v-if="warning('partial_water_data')" class="sub">
-          {{ warning('partial_water_data')?.message }}
-        </p>
-      </template>
-      <template v-else>
-        <p class="value small">Sin evaluar</p>
-        <p class="sub">{{ warning('water_not_evaluated')?.message }}</p>
-      </template>
-    </div>
-    <div class="kpi max">
-      <span class="term">
-        <button type="button" aria-describedby="tip-max">Rodeo máximo</button>
-        <span id="tip-max" class="tip" role="tooltip">
-          El menor entre el límite por pasto y el límite por agua, con la composición del rodeo
-          actual. 1 EV = una vaca con su ternero hasta el destete.
-        </span>
-      </span>
-      <p class="value">
-        {{ oneDecimal.format(result.max_herd.cow_equivalents) }}
-        <span class="unit">EV</span>
-      </p>
-      <p class="sub">
-        <span class="tag">{{ LIMITED_BY[result.max_herd.limited_by] }}</span>
-      </p>
-    </div>
-  </section>
-  <LoadThermometer
-    :load="result.load_thermometer"
-    :max-cow-equivalents="result.max_herd.cow_equivalents"
-  />
-  <div class="herds">
-    <MaxBreedingHerd :herd="result.max_breeding_herd" :warnings="result.warnings" />
-    <ScaledHerd
-      :herd="result.scaled_herd"
-      :current-cow-equivalents="result.load_thermometer.current_cow_equivalents"
-    />
-  </div>
-  <section class="water-need" aria-label="Agua para aprovechar todo el pasto">
-    <div class="section-head">
-      <h2 class="term heading">
-        <button type="button" aria-describedby="tip-water-need">
-          Agua para aprovechar todo el pasto
+  <div class="results">
+    <div class="tabs" role="tablist" aria-label="Partes del resultado">
+      <template v-for="item in TABS" :key="item.id">
+        <button
+          v-if="item.id !== 'details' || $slots.details"
+          :id="`result-tab-${item.id}`"
+          type="button"
+          role="tab"
+          :aria-selected="tab === item.id"
+          :aria-controls="`result-panel-${item.id}`"
+          @click="tab = item.id"
+        >
+          <span class="mobile-only">{{ item.short }}</span>
+          <span class="desktop-only">{{ item.label }}</span>
         </button>
-        <span id="tip-water-need" class="tip" role="tooltip">
-          Litros por día que necesitan los
-          {{ oneDecimal.format(result.pasture_limit_cow_equivalents) }} EV del límite por pasto, con
-          los litros por EV del rodeo actual, comparados con lo que reponen las aguadas.
-        </span>
-      </h2>
-      <span class="sub">L/día</span>
+      </template>
     </div>
-    <div class="table-wrap water-table">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Estación</th>
-            <th scope="col">Necesita</th>
-            <th scope="col">Reponen las aguadas</th>
-            <th scope="col">Diferencia</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in waterRows" :key="row.season">
-            <th scope="row">{{ row.season }}</th>
-            <td>{{ row.need }}</td>
-            <td>{{ row.refill }}</td>
-            <td :class="{ negative: row.negative }">{{ row.difference }}</td>
-          </tr>
-        </tbody>
-      </table>
+
+    <div
+      v-show="tab === 'result'"
+      id="result-panel-result"
+      role="tabpanel"
+      aria-labelledby="result-tab-result"
+      class="tab-panel"
+    >
+      <section class="kpis" aria-label="Resultados">
+        <div class="kpi max panel main-value">
+          <span class="term heading">
+            <button type="button" aria-describedby="tip-max">Rodeo máximo</button>
+            <span id="tip-max" class="tip" role="tooltip">
+              El menor entre el límite por pasto y el límite por agua, con la composición del rodeo
+              actual. 1 EV = una vaca con su ternero hasta el destete.
+            </span>
+          </span>
+          <p class="value big">
+            {{ oneDecimal.format(result.max_herd.cow_equivalents) }}
+            <span class="unit">EV</span>
+          </p>
+          <p class="sub">{{ LIMITED_BY[result.max_herd.limited_by] }}</p>
+        </div>
+        <div class="indicators panel">
+          <div class="kpi">
+            <span class="term">
+              <button type="button" aria-describedby="tip-capacity">Receptividad</button>
+              <span id="tip-capacity" class="tip" role="tooltip">
+                Hectáreas que necesita un EV durante un año, según la lluvia de la campaña anterior
+                y los índices de corrección.
+              </span>
+            </span>
+            <p class="value">
+              {{ oneDecimal.format(result.carrying_capacity_ha_per_cow_equivalent) }}
+              <span class="unit">ha/EV</span>
+            </p>
+            <p class="sub">
+              {{ upToOneDecimal.format(rainfallMm) }} mm de lluvia
+              <span v-if="warning('missing_index')" class="tag warn">Falta un índice</span>
+            </p>
+            <p v-if="warning('missing_index')" class="sub">
+              {{ warning('missing_index')?.message }}
+            </p>
+          </div>
+          <div class="kpi">
+            <span class="term">
+              <button type="button" aria-describedby="tip-pasture">Límite por pasto</button>
+              <span id="tip-pasture" class="tip" role="tooltip">
+                EV que puede alimentar el pasto del sector en un año: superficie aprovechable ÷
+                receptividad.
+              </span>
+            </span>
+            <p class="value">
+              {{ oneDecimal.format(result.pasture_limit_cow_equivalents) }}
+              <span class="unit">EV</span>
+            </p>
+            <p class="sub">{{ oneDecimal.format(result.usable_area_ha) }} ha aprovechables</p>
+          </div>
+          <div class="kpi">
+            <span class="term">
+              <button type="button" aria-describedby="tip-water">Límite por agua</button>
+              <span id="tip-water" class="tip" role="tooltip">
+                EV que pueden tomar agua en verano con lo que reponen por día las aguadas del
+                sector, según los litros por EV del rodeo actual.
+              </span>
+            </span>
+            <template v-if="result.water.evaluated">
+              <p class="value">
+                {{ oneDecimal.format(result.water.limit_cow_equivalents) }}
+                <span class="unit">EV</span>
+              </p>
+              <p class="sub">
+                {{ integer.format(result.water.refill_l_day) }} L/día de reposición
+                <span v-if="warning('partial_water_data')" class="tag warn">Datos parciales</span>
+              </p>
+              <p v-if="warning('partial_water_data')" class="sub">
+                {{ warning('partial_water_data')?.message }}
+              </p>
+            </template>
+            <template v-else>
+              <p class="value small">Sin evaluar</p>
+              <p class="sub">{{ warning('water_not_evaluated')?.message }}</p>
+            </template>
+          </div>
+        </div>
+      </section>
+      <LoadThermometer
+        :load="result.load_thermometer"
+        :max-cow-equivalents="result.max_herd.cow_equivalents"
+      />
     </div>
-  </section>
+
+    <div
+      v-show="tab === 'herds'"
+      id="result-panel-herds"
+      role="tabpanel"
+      aria-labelledby="result-tab-herds"
+      class="tab-panel herds"
+    >
+      <ScaledHerd
+        :herd="result.scaled_herd"
+        :current-cow-equivalents="result.load_thermometer.current_cow_equivalents"
+      />
+      <MaxBreedingHerd :herd="result.max_breeding_herd" :warnings="result.warnings" />
+    </div>
+
+    <div
+      v-show="tab === 'water'"
+      id="result-panel-water"
+      role="tabpanel"
+      aria-labelledby="result-tab-water"
+      class="tab-panel"
+    >
+      <section class="panel water-need" aria-label="Agua para aprovechar todo el pasto">
+        <h2 class="term heading">
+          <button type="button" aria-describedby="tip-water-need">
+            Agua para aprovechar todo el pasto
+          </button>
+          <span id="tip-water-need" class="tip" role="tooltip">
+            Litros por día que necesitan los
+            {{ oneDecimal.format(result.pasture_limit_cow_equivalents) }} EV del límite por pasto,
+            con los litros por EV del rodeo actual, comparados con lo que reponen las aguadas.
+          </span>
+        </h2>
+        <p class="hint">
+          Para los {{ oneDecimal.format(result.pasture_limit_cow_equivalents) }} EV que permite el
+          pasto, en L/día.
+        </p>
+        <table class="data-table water-table">
+          <thead>
+            <tr>
+              <th scope="col">Estación</th>
+              <th scope="col" class="number">Necesitan</th>
+              <th scope="col" class="number">Reponen</th>
+              <th scope="col" class="number">Diferencia</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in waterRows" :key="row.season">
+              <th scope="row">{{ row.season }}</th>
+              <td class="number">{{ row.need }}</td>
+              <td class="number">{{ row.refill }}</td>
+              <td class="number" :class="{ negative: row.negative }">{{ row.difference }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <div
+      v-if="$slots.details"
+      v-show="tab === 'details'"
+      id="result-panel-details"
+      role="tabpanel"
+      aria-labelledby="result-tab-details"
+      class="tab-panel"
+    >
+      <slot name="details" />
+    </div>
+  </div>
 </template>
 
 <style scoped>
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tabs {
+  margin: 0 -16px;
+}
+
+.tabs button {
+  padding: 0 6px;
+}
+
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
+  gap: 16px;
 }
+
 .kpi {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  padding: 20px 24px;
 }
-.kpi + .kpi {
-  border-left: 1px solid var(--color-border);
-}
-.kpi p {
-  margin: 0;
-}
+
 .value {
-  font-size: 2rem;
-  font-weight: 600;
+  font-size: 1.8rem;
+  font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
+
+.value.big {
+  font-size: 2.6rem;
+}
+
+.value.small {
+  font-size: 1.4rem;
+}
+
 .unit {
   color: var(--color-text-muted);
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 500;
 }
-.value.small {
-  font-size: 1.5rem;
-}
-/* El rodeo máximo se destaca: es el resultado que manda */
-.max {
-  border-radius: 0 11px 11px 0;
-  background: var(--color-primary-soft);
-}
-.max .value {
-  color: var(--color-primary);
-}
+
 .sub {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   color: var(--color-text-muted);
-  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
-.herds {
+
+/* Celular: los tres indicadores en filas dentro de una tarjeta */
+.indicators {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 16px;
-  margin-top: 24px;
 }
+
+.indicators .kpi {
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.indicators .kpi:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.indicators .kpi:last-child {
+  padding-bottom: 0;
+}
+
 .water-need {
-  margin-top: 24px;
+  display: grid;
+  gap: 8px;
 }
-.section-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-.section-head h2 {
-  margin: 0;
-}
-.water-table {
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-surface);
-}
-.water-table table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-.water-table th,
-.water-table td {
-  padding: 11px 20px;
+
+.water-table th[scope='row'] {
   border-bottom: 1px solid var(--color-border);
-  text-align: right;
-  white-space: nowrap;
-}
-.water-table th:first-child {
-  text-align: left;
-}
-.water-table thead th {
-  color: var(--color-text-muted);
-  font-size: 0.75rem;
+  color: var(--color-text);
+  font-size: 1rem;
   font-weight: 600;
 }
-.water-table tbody th {
-  font-weight: 400;
-}
-.water-table tbody tr:last-child > * {
-  border-bottom: 0;
-}
+
 .negative {
   color: var(--color-danger);
+  font-weight: 700;
 }
-@media (max-width: 900px) {
-  .kpis {
+
+@media (min-width: 768px) {
+  .tabs {
+    margin: 0;
+    background: none;
+  }
+
+  .tabs button {
+    flex: none;
+    padding: 0 18px;
+  }
+
+  .indicators {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .indicators .kpi,
+  .indicators .kpi:first-child,
+  .indicators .kpi:last-child {
+    padding: 0;
+    border-top: 0;
+  }
+
+  .herds {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .kpi:nth-child(3) {
-    border-left: 0;
-  }
-  .kpi:nth-child(n + 3) {
-    border-top: 1px solid var(--color-border);
-  }
-  .max {
-    border-radius: 0 0 11px 0;
+    align-items: start;
+    gap: 24px;
   }
 }
-@media (max-width: 700px) {
-  .kpis,
+
+/* Pantallas anchas: el rodeo máximo al lado de los otros tres indicadores */
+@media (min-width: 1100px) {
+  .kpis {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  }
+}
+
+/* Pantallas medianas: con el menú lateral no entran dos columnas */
+@media (min-width: 768px) and (max-width: 1099px) {
   .herds {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .kpi + .kpi {
-    border-left: 0;
-    border-top: 1px solid var(--color-border);
-  }
-  .max {
-    border-radius: 0 0 11px 11px;
   }
 }
 </style>

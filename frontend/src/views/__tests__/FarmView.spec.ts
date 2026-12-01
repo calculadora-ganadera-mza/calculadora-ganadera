@@ -59,8 +59,8 @@ describe('Mi campo', () => {
       .findAll('tbody tr')
       .map((row) => row.findAll('td').map((cell) => cell.text()))
     expect(rows).toEqual([
-      ['La AguadaPrincipal', '2', '150 ha', '2027/28', ''],
-      ['El Puesto', '1', '100 ha', '2027/28', 'Marcar como principal'],
+      ['La Aguada Principal', '2', '150 ha', '2027/28', ''],
+      ['El Puesto', '1', '100 ha', '2027/28', 'Marcar como principal El Puesto'],
     ])
     expect(wrapper.findAll('tbody a').map((a) => a.attributes('href'))).toEqual([
       '/farm/7',
@@ -97,7 +97,7 @@ describe('Mi campo', () => {
 
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Marcar como principal')!
+      .find((b) => b.text().startsWith('Marcar como principal'))!
       .trigger('click')
     await flushPromises()
 
@@ -106,8 +106,8 @@ describe('Mi campo', () => {
       .findAll('tbody tr')
       .map((row) => row.findAll('td').map((cell) => cell.text()))
     expect(rows[0]![0]).toBe('La Aguada')
-    expect(rows[0]![4]).toBe('Marcar como principal')
-    expect(rows[1]![0]).toBe('El PuestoPrincipal')
+    expect(rows[0]![4]).toBe('Marcar como principal La Aguada')
+    expect(rows[1]![0]).toBe('El Puesto Principal')
     expect(rows[1]![4]).toBe('')
   })
 
@@ -117,7 +117,7 @@ describe('Mi campo', () => {
 
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Marcar como principal')!
+      .find((b) => b.text().startsWith('Marcar como principal'))!
       .trigger('click')
     await flushPromises()
 

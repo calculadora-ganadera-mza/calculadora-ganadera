@@ -42,13 +42,13 @@ describe('Pantalla del escenario', () => {
     const { wrapper } = await openAt('/farm/7')
 
     expect(wrapper.get('h1').text()).toBe('La Aguada')
-    expect(wrapper.get('.summary').text()).toBe('Sectores 2Superficie 150 ha')
-    expect(wrapper.get('.campaign h2').text()).toBe('Campaña 2026/27 actual')
+    expect(wrapper.get('tfoot').text()).toBe('Total, 2 sectores150 ha110 ha2')
+    expect(wrapper.get('.campaign h2').text()).toBe('Campaña 2026/27')
     expect(wrapper.find('#rainfall-12').exists()).toBe(true)
     const rows = wrapper.findAll('tbody tr').map((row) => row.findAll('td').map((c) => c.text()))
     expect(rows).toEqual([
-      ['Potrero Norte', '100 ha', '60 ha', '2'],
-      ['Potrero Sur', '50 ha', '50 ha', '0'],
+      ['Potrero Norte2 aguadas', '100 ha', '60 ha', '2'],
+      ['Potrero SurSin aguadas', '50 ha', '50 ha', '0'],
     ])
     expect(wrapper.get('tbody a').attributes('href')).toBe('/farm/7/sectors/1')
     const map = wrapper.getComponent({ name: 'UnitsMap' })
@@ -96,7 +96,7 @@ describe('Pantalla del escenario', () => {
     expect(chosen.wrapper.get<HTMLSelectElement>('#season-select').element.value).toBe('11')
 
     const unknown = await openAt('/farm/7?season=99')
-    expect(unknown.wrapper.get('.campaign h2').text()).toBe('Campaña 2026/27 actual')
+    expect(unknown.wrapper.get('.campaign h2').text()).toBe('Campaña 2026/27')
   })
 
   it('abre el sector tocado en el mapa con la campaña elegida', async () => {
@@ -197,7 +197,7 @@ describe('Pantalla del escenario', () => {
   it('muestra si es principal', async () => {
     const { wrapper } = await openAt('/farm/7')
 
-    expect(wrapper.get('.title').text()).toContain('Principal')
+    expect(wrapper.get('.title-row').text()).toContain('Principal')
   })
 
   it('permite marcar como principal un escenario que no lo es', async () => {
@@ -211,7 +211,7 @@ describe('Pantalla del escenario', () => {
     await flushPromises()
 
     expect(updateScenario).toHaveBeenCalledWith(8, { is_main: true })
-    expect(wrapper.get('.title').text()).toContain('Principal')
+    expect(wrapper.get('.title-row').text()).toContain('Principal')
     expect(wrapper.text()).not.toContain('Marcar como principal')
   })
 
@@ -238,7 +238,7 @@ describe('Pantalla del escenario', () => {
 
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Editar')!
+      .find((b) => b.text() === 'Editar nombre')!
       .trigger('click')
     const dialog = wrapper.get('[role="dialog"]')
     expect(dialog.get<HTMLInputElement>('#scenario-new-name').element.value).toBe('La Aguada')
@@ -266,7 +266,7 @@ describe('Pantalla del escenario', () => {
 
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Editar')!
+      .find((b) => b.text() === 'Editar nombre')!
       .trigger('click')
     await wrapper.get('#scenario-new-name').setValue('San José')
     await wrapper.get('[role="dialog"] form').trigger('submit')

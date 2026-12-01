@@ -326,8 +326,8 @@ describe('Elegir qué calcular', () => {
       bulls_per_100_cows: 4,
     })
     expect(wrapper.findAll('.kpis')).toHaveLength(1)
-    expect(wrapper.get('.kpi .value').text()).toBe('12,9 ha/EV')
-    expect(wrapper.get('.kpi .sub').text()).toContain('350,5 mm de lluvia')
+    expect(wrapper.get('.indicators .kpi .value').text()).toBe('12,9 ha/EV')
+    expect(wrapper.get('.indicators .kpi .sub').text()).toContain('350,5 mm de lluvia')
     expect(wrapper.get('.load .status').text()).toBe('Dentro')
     expect(wrapper.get('.water-need').text()).toContain('1.800')
     // Los datos usados muestran lo simulado, sin enlaces para cambiarlo
@@ -342,8 +342,8 @@ describe('Elegir qué calcular', () => {
 
     expect(wrapper.find('.simulation-notice').exists()).toBe(false)
     expect(wrapper.find('form').exists()).toBe(false)
-    expect(wrapper.get('.kpi .value').text()).toBe('15,1 ha/EV')
-    expect(wrapper.get('.kpi .sub').text()).toContain('300 mm de lluvia')
+    expect(wrapper.get('.indicators .kpi .value').text()).toBe('15,1 ha/EV')
+    expect(wrapper.get('.indicators .kpi .sub').text()).toContain('300 mm de lluvia')
     expect(wrapper.get('.load .status').text()).toBe('Por encima')
     expect(wrapper.get('.water-need').text()).toContain('1.400')
     expect(fetchMock).toHaveBeenCalledTimes(2)

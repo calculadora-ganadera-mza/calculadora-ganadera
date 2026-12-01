@@ -25,3 +25,60 @@ export function headCount(entry: HistoryEntry, categoryId: number): number | nul
 export function percent(rate: number | null): number | null {
   return rate === null ? null : Math.round(rate * 100)
 }
+
+export interface ComparisonRow {
+  label: string
+  value: string
+  // Cuánto cambió contra la campaña anterior, en palabras; vacío si falta un dato
+  change: string
+}
+
+// Diferencia en palabras: «2 más», «1 punto menos», «Igual»
+function changeText(current: number | null, previous: number | null, unit: [string, string]) {
+  if (current === null || previous === null) return ''
+  const difference = Math.round((current - previous) * 10) / 10
+  if (difference === 0) return 'Igual'
+  const amount = Math.abs(difference).toLocaleString('es-AR')
+  const word = Math.abs(difference) === 1 ? unit[0] : unit[1]
+  return `${amount}${word} ${difference > 0 ? 'más' : 'menos'}`
+}
+
+// Campaña más nueva contra la anterior: animales por categoría, destete,
+// reposición y lluvia
+export function comparisonRows(
+  current: HistoryEntry,
+  previous: HistoryEntry,
+  categories: HistoryCategory[],
+): ComparisonRow[] {
+  const format = (value: number | null, unit = '') =>
+    value === null ? '—' : `${value.toLocaleString('es-AR')}${unit}`
+  const rows = categories.map((category) => {
+    const now = headCount(current, category.id)
+    const before = headCount(previous, category.id)
+    return { label: category.name, value: format(now), change: changeText(now, before, ['', '']) }
+  })
+  const points: [string, string] = [' punto', ' puntos']
+  const millimetres: [string, string] = [' mm', ' mm']
+  return [
+    ...rows,
+    {
+      label: 'Destete',
+      value: format(percent(current.weaning_rate), ' %'),
+      change: changeText(percent(current.weaning_rate), percent(previous.weaning_rate), points),
+    },
+    {
+      label: 'Reposición',
+      value: format(percent(current.replacement_rate), ' %'),
+      change: changeText(
+        percent(current.replacement_rate),
+        percent(previous.replacement_rate),
+        points,
+      ),
+    },
+    {
+      label: 'Lluvia',
+      value: format(current.rainfall_mm, ' mm'),
+      change: changeText(current.rainfall_mm, previous.rainfall_mm, millimetres),
+    },
+  ]
+}

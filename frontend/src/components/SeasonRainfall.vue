@@ -19,6 +19,9 @@ const saving = ref(false)
 const error = ref('')
 const saved = ref(false)
 const router = useRouter()
+// Celular: con la lluvia ya cargada se muestra solo el valor, y el campo
+// aparece al tocar «Editar»
+const editing = ref(false)
 
 async function save() {
   saved.value = false
@@ -44,6 +47,7 @@ async function save() {
       return
     }
     saved.value = true
+    editing.value = false
   } catch (err) {
     error.value =
       err instanceof ApiError ? err.message : 'No se pudo guardar la lluvia. Volver a intentar.'
@@ -54,45 +58,91 @@ async function save() {
 </script>
 
 <template>
-  <form class="rainfall" novalidate @submit.prevent="save">
-    <div v-if="calculator" class="notice" role="status">
-      <strong>Falta la lluvia para calcular la receptividad de {{ calculator.unitName }}.</strong>
-      Al guardarla, se vuelve a la calculadora.
+  <div class="season-rainfall">
+    <div v-if="rainfallMm !== null && !calculator && !editing" class="summary mobile-only">
+      <p>
+        <span class="hint">Lluvia de la campaña anterior</span>
+        <strong>{{ rainfallMm }} mm</strong>
+      </p>
+      <button type="button" class="text-button" @click="editing = true">Editar</button>
     </div>
-    <label :for="`rainfall-${seasonId}`"
-      >Lluvia de la campaña anterior (julio a junio, en mm)</label
+    <form
+      class="rainfall"
+      :class="{ collapsed: rainfallMm !== null && !calculator && !editing }"
+      novalidate
+      @submit.prevent="save"
     >
-    <div class="row">
-      <input
-        :id="`rainfall-${seasonId}`"
-        v-model.number="rainfall"
-        type="number"
-        min="0"
-        step="1"
-        inputmode="numeric"
-      />
-      <button v-if="!calculator" type="submit" :disabled="saving">
-        {{ saving ? 'Guardando…' : 'Guardar' }}
-      </button>
-    </div>
-    <div v-if="calculator" class="actions">
-      <button class="btn btn-primary" type="submit" :disabled="saving">
-        {{ saving ? 'Guardando…' : 'Guardar y volver a la calculadora' }}
-      </button>
-      <RouterLink :to="calculator.back">Volver sin guardar</RouterLink>
-    </div>
-    <p v-else class="hint">Se puede cargar después, pero hace falta para calcular.</p>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <div v-if="calculator" class="notice" role="status">
+        <p>
+          <strong
+            >Falta la lluvia para calcular la receptividad de {{ calculator.unitName }}.</strong
+          >
+          Al guardarla, se vuelve a la calculadora.
+        </p>
+      </div>
+      <label :for="`rainfall-${seasonId}`">Lluvia de la campaña anterior</label>
+      <span :id="`rainfall-hint-${seasonId}`" class="hint">De julio a junio, en mm.</span>
+      <div class="row">
+        <input
+          :id="`rainfall-${seasonId}`"
+          v-model.number="rainfall"
+          type="number"
+          min="0"
+          step="1"
+          inputmode="numeric"
+          :aria-describedby="`rainfall-hint-${seasonId}`"
+        />
+        <button v-if="!calculator" class="btn" type="submit" :disabled="saving">
+          {{ saving ? 'Guardando…' : 'Guardar' }}
+        </button>
+      </div>
+      <div v-if="calculator" class="actions">
+        <button class="btn btn-primary" type="submit" :disabled="saving">
+          {{ saving ? 'Guardando…' : 'Guardar y volver a la calculadora' }}
+        </button>
+        <RouterLink :to="calculator.back">Volver sin guardar</RouterLink>
+      </div>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+    </form>
     <p v-if="saved" class="saved" role="status">Lluvia guardada.</p>
-  </form>
+  </div>
 </template>
 
 <style scoped>
+.season-rainfall {
+  display: grid;
+  gap: 8px;
+}
+
+.summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.summary p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.summary strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.summary .text-button {
+  min-height: 44px;
+  padding: 0 8px;
+}
+
 .rainfall {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 12px;
+  gap: 6px;
 }
 
 label {
@@ -106,37 +156,22 @@ label {
 
 input {
   width: 120px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--color-field-border);
+  border-radius: 10px;
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-}
-
-.hint {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
-}
-
-.error {
-  margin: 0;
-  color: var(--color-danger);
+  font-variant-numeric: tabular-nums;
 }
 
 .saved {
-  margin: 0;
   color: var(--color-success);
 }
 
 .notice {
   margin-bottom: 8px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--color-warning-soft);
-  color: var(--color-warning);
-  font-size: 0.9rem;
 }
 
 .actions {
@@ -148,7 +183,15 @@ input {
 }
 
 .actions a {
-  color: var(--color-primary);
-  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .rainfall.collapsed {
+    display: none;
+  }
 }
 </style>

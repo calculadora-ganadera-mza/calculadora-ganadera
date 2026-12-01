@@ -19,8 +19,8 @@ const emit = defineEmits<{ attempt: []; submit: [data: HerdData] }>()
 
 // Aclaraciones de la issue #11 sobre qué animales entran en cada categoría
 const HELP: Record<string, string> = {
-  cow: 'Todas, con o sin ternero, incluidas las vaquillonas ya entoradas.',
-  heifer: 'Las de más de un año que todavía no se entoraron.',
+  cow: 'Con o sin ternero.',
+  heifer: 'Sin entorar, de más de un año.',
 }
 
 const RANGE_CONDITIONS = Object.entries(RANGE_CONDITION_LABELS).map(([value, label]) => ({
@@ -114,7 +114,7 @@ function submit() {
     <slot />
     <fieldset :disabled="busy">
       <legend>Animales</legend>
-      <p class="hint">Los terneros no se cargan: los calcula la aplicación.</p>
+      <p class="hint">Los terneros los calcula la app.</p>
       <div v-for="category in formCategories" :key="category.id" class="field">
         <label :for="`qty-${idPrefix}-${category.id}`">{{ category.name }}</label>
         <input
@@ -164,11 +164,11 @@ function submit() {
       </div>
       <label class="check">
         <input v-model="earlyWeaning" type="checkbox" />
-        Destete precoz <span class="hint">(si no se marca, el destete es a los 6 meses)</span>
+        <span>Destete precoz <span class="hint">Si no se marca, es a los 6 meses.</span></span>
       </label>
       <label class="check">
         <input v-model="supplemented" type="checkbox" />
-        Suplementación
+        <span>Suplementación</span>
       </label>
       <div class="field">
         <label :for="`breeding-start-${idPrefix}`">Inicio del entore</label>
@@ -212,7 +212,7 @@ function submit() {
       {{ breedingField ? error : validationError || error }}
     </p>
     <slot name="status" />
-    <button type="submit" :disabled="busy || disabled">{{ action }}</button>
+    <button class="btn btn-primary" type="submit" :disabled="busy || disabled">{{ action }}</button>
   </form>
 </template>
 
@@ -220,68 +220,55 @@ function submit() {
 .herd-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-width: 480px;
-  margin-top: 8px;
+  gap: 16px;
 }
 
 fieldset {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  gap: 14px;
   margin: 0;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
+  padding: 0;
+  border: 0;
 }
 
 legend {
-  padding: 0 4px;
-  font-weight: 600;
+  margin-bottom: 10px;
+  padding: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+fieldset + fieldset {
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
 }
 
-.field label {
-  font-weight: 600;
+.check .hint {
+  display: block;
 }
 
-input[aria-invalid='true'][type='date'] {
-  border-color: var(--color-danger);
+/* La ayuda de los terneros va arriba de los campos */
+fieldset > .hint {
+  grid-column: 1 / -1;
 }
 
-input:not([type='checkbox']),
-select {
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
+.btn-primary {
+  align-self: stretch;
 }
 
-.check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+/* Computadora: los campos de a varios por fila */
+@media (min-width: 768px) {
+  fieldset {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    column-gap: 20px;
+  }
 
-.hint {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
-}
+  .check {
+    grid-column: 1 / -1;
+  }
 
-.error {
-  margin: 0;
-  color: var(--color-danger);
-}
-
-button {
-  align-self: flex-start;
+  .btn-primary {
+    align-self: flex-start;
+  }
 }
 </style>

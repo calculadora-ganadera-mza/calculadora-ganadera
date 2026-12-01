@@ -2,12 +2,14 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AddSeason from '@/components/AddSeason.vue'
+import AppModal from '@/components/AppModal.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import HistoryCharts from '@/components/HistoryCharts.vue'
 import { getUnitHistory, type HistoryEntry } from '@/api/history'
 import { listProductionUnits, type ProductionUnit } from '@/api/productionUnits'
 import { listScenarios, listSeasons, type Scenario, type Season } from '@/api/scenarios'
 import { routeId } from '@/utils/farm'
-import { headCount, historyCategories, percent } from '@/utils/history'
+import { comparisonRows, headCount, historyCategories, percent } from '@/utils/history'
 import { seasonName } from '@/utils/season'
 
 const route = useRoute()
@@ -22,6 +24,9 @@ const historyLoading = ref(false)
 const historyError = ref('')
 // Campaña anterior recién agregada, para ofrecer cargarle los datos
 const created = ref<Season>()
+const addingSeason = ref(false)
+// Celular: la comparación con la campaña anterior o la evolución completa
+const view = ref<'compare' | 'evolution'>('compare')
 let historyVersion = 0
 
 // El sector elegido queda en la dirección (?unit=) para volver a él; sin uno válido, el primero
@@ -34,6 +39,12 @@ const selectedId = computed({
 })
 const categories = computed(() => historyCategories(entries.value))
 const labels = computed(() => entries.value.map((entry) => entryName(entry)))
+// La campaña más nueva contra la anterior; undefined si hay una sola
+const comparison = computed(() => {
+  const count = entries.value.length
+  if (count < 2) return undefined
+  return comparisonRows(entries.value[count - 1]!, entries.value[count - 2]!, categories.value)
+})
 
 function entryName(entry: HistoryEntry): string {
   const season = seasons.value.find((item) => item.id === entry.season_id)
@@ -85,6 +96,7 @@ async function loadHistory(refresh = false) {
 }
 
 async function onSeasonCreated(season: Season) {
+  addingSeason.value = false
   created.value = season
   if (!scenario.value) return
   try {
@@ -100,25 +112,28 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="tracking-page">
-    <header class="heading">
-      <div>
-        <h1>Seguimiento</h1>
-        <p v-if="scenario" class="summary">
-          {{ scenario.name }}
-          <span v-if="scenario.is_main" class="badge">Principal</span>
-        </p>
-      </div>
-      <div v-if="units.length" class="unit-bar">
-        <label for="unit-select">Sector</label>
-        <select id="unit-select" v-model="selectedId">
-          <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
-        </select>
-      </div>
-    </header>
+  <div class="page">
+    <PageHeader
+      title="Seguimiento"
+      :subtitle="
+        scenario ? `${scenario.name}${scenario.is_main ? ', escenario principal' : ''}` : undefined
+      "
+    >
+      <template v-if="scenario && selected" #actions>
+        <button type="button" class="btn desktop-only" @click="addingSeason = true">
+          Cargar una campaña anterior
+        </button>
+        <div class="field desktop-only">
+          <label for="unit-select">Sector</label>
+          <select id="unit-select" v-model="selectedId">
+            <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+          </select>
+        </div>
+      </template>
+    </PageHeader>
 
-    <p v-if="loading">Cargando…</p>
-    <div v-else-if="error" role="alert">
+    <p v-if="loading" class="hint" role="status">Cargando…</p>
+    <div v-else-if="error" class="panel" role="alert">
       <p class="error">{{ error }}</p>
       <button type="button" class="btn" @click="load">Reintentar</button>
     </div>
@@ -133,164 +148,251 @@ onMounted(load)
       .
     </p>
     <template v-else>
-      <p v-if="historyLoading">Cargando la evolución del sector…</p>
-      <div v-else-if="historyError" role="alert">
+      <div class="field mobile-only">
+        <label for="unit-select-mobile">Sector</label>
+        <select id="unit-select-mobile" v-model="selectedId">
+          <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+        </select>
+      </div>
+      <div class="segmented mobile-only" role="group" aria-label="Qué ver">
+        <button type="button" :aria-pressed="view === 'compare'" @click="view = 'compare'">
+          Comparación
+        </button>
+        <button type="button" :aria-pressed="view === 'evolution'" @click="view = 'evolution'">
+          Evolución
+        </button>
+      </div>
+
+      <p v-if="created" class="created" role="status">
+        Se agregó la campaña {{ seasonName(created.start_date, created.end_date) }}. Falta cargar
+        <RouterLink
+          :to="{
+            name: 'sector',
+            params: { scenarioId: scenario.id, unitId: selected.id },
+            query: { season: created.id },
+          }"
+        >
+          el rodeo del sector
+        </RouterLink>
+        y
+        <RouterLink
+          :to="{
+            name: 'scenario',
+            params: { scenarioId: scenario.id },
+            query: { season: created.id },
+          }"
+        >
+          la lluvia
+        </RouterLink>
+        de esa campaña.
+      </p>
+
+      <p v-if="historyLoading" class="hint" role="status">Cargando la evolución del sector…</p>
+      <div v-else-if="historyError" class="panel" role="alert">
         <p class="error">{{ historyError }}</p>
         <button type="button" class="btn" @click="loadHistory()">Reintentar</button>
       </div>
       <template v-else>
-        <HistoryCharts :entries="entries" :labels="labels" />
+        <!-- Celular: la campaña más nueva contra la anterior -->
+        <section
+          class="panel comparison mobile-only"
+          :class="{ hidden: view !== 'compare' }"
+          aria-label="Comparación con la campaña anterior"
+        >
+          <template v-if="comparison">
+            <p class="hint">
+              Campaña {{ labels[labels.length - 1] }} contra {{ labels[labels.length - 2] }}
+            </p>
+            <dl>
+              <div v-for="row in comparison" :key="row.label">
+                <dt>{{ row.label }}</dt>
+                <dd>
+                  <strong>{{ row.value }}</strong>
+                  <span v-if="row.change" class="hint">{{ row.change }}</span>
+                </dd>
+              </div>
+            </dl>
+          </template>
+          <div v-else class="empty">
+            <svg viewBox="0 0 24 24" width="48" height="48" aria-hidden="true">
+              <path
+                d="M4 20V4M4 20h16M8 16l4-5 3 3 5-6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <h2>Todavía no hay una campaña anterior</h2>
+            <p class="hint">Hace falta cargar una campaña anterior.</p>
+          </div>
+        </section>
 
-        <h2 class="table-title">Datos por campaña</h2>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Campaña</th>
-                <th v-for="category in categories" :key="category.id" class="number">
-                  {{ category.name }}
-                </th>
-                <th class="number">Destete</th>
-                <th class="number">Reposición</th>
-                <th class="number">Lluvia de la campaña anterior</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(entry, index) in entries" :key="entry.season_id">
-                <td>
-                  <RouterLink
-                    :to="{
-                      name: 'sector',
-                      params: { scenarioId: scenario.id, unitId: selected.id },
-                      query: { season: entry.season_id },
-                    }"
-                  >
-                    {{ labels[index] }}
-                  </RouterLink>
-                </td>
-                <td v-for="category in categories" :key="category.id" class="number">
-                  {{ cell(headCount(entry, category.id)) }}
-                </td>
-                <td class="number">{{ cell(percent(entry.weaning_rate), ' %') }}</td>
-                <td class="number">{{ cell(percent(entry.replacement_rate), ' %') }}</td>
-                <td class="number">{{ cell(entry.rainfall_mm, ' mm') }}</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="evolution" :class="{ 'hidden-mobile': view !== 'evolution' }">
+          <HistoryCharts :entries="entries" :labels="labels" />
+
+          <section class="panel table-panel" aria-labelledby="table-title">
+            <h2 id="table-title">Datos por campaña</h2>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Campaña</th>
+                    <th
+                      v-for="category in categories"
+                      :key="category.id"
+                      scope="col"
+                      class="number"
+                    >
+                      {{ category.name }}
+                    </th>
+                    <th scope="col" class="number">Destete</th>
+                    <th scope="col" class="number">Reposición</th>
+                    <th scope="col" class="number">Lluvia</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(entry, index) in entries" :key="entry.season_id">
+                    <td>
+                      <RouterLink
+                        :to="{
+                          name: 'sector',
+                          params: { scenarioId: scenario.id, unitId: selected.id },
+                          query: { season: entry.season_id },
+                        }"
+                      >
+                        {{ labels[index] }}
+                      </RouterLink>
+                    </td>
+                    <td v-for="category in categories" :key="category.id" class="number">
+                      {{ cell(headCount(entry, category.id)) }}
+                    </td>
+                    <td class="number">{{ cell(percent(entry.weaning_rate), ' %') }}</td>
+                    <td class="number">{{ cell(percent(entry.replacement_rate), ' %') }}</td>
+                    <td class="number">{{ cell(entry.rainfall_mm, ' mm') }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       </template>
 
-      <section class="panel load-season">
-        <h2>Cargar una campaña anterior</h2>
-        <p class="hint">Sumar un año anterior sirve para comparar cómo venía el sector.</p>
+      <button type="button" class="btn mobile-only" @click="addingSeason = true">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path
+            d="M12 5v14M5 12h14"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+          />
+        </svg>
+        Cargar una campaña anterior
+      </button>
+
+      <AppModal
+        v-if="addingSeason"
+        title="Cargar una campaña anterior"
+        @close="addingSeason = false"
+      >
         <AddSeason
           previous
           :scenario-id="scenario.id"
           :seasons="seasons"
           @created="onSeasonCreated"
-        />
-        <p v-if="created" role="status">
-          Se agregó la campaña {{ seasonName(created.start_date, created.end_date) }}. Falta cargar
-          <RouterLink
-            :to="{
-              name: 'sector',
-              params: { scenarioId: scenario.id, unitId: selected.id },
-              query: { season: created.id },
-            }"
-          >
-            el rodeo del sector
-          </RouterLink>
-          y
-          <RouterLink
-            :to="{
-              name: 'scenario',
-              params: { scenarioId: scenario.id },
-              query: { season: created.id },
-            }"
-          >
-            la lluvia
-          </RouterLink>
-          de esa campaña.
-        </p>
-      </section>
+        >
+          <template #actions>
+            <button type="button" class="btn" @click="addingSeason = false">Cancelar</button>
+          </template>
+        </AddSeason>
+      </AppModal>
     </template>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-.tracking-page {
-  max-width: 1100px;
+.created {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--color-brand-soft);
 }
 
-.heading {
+.comparison dl {
+  display: grid;
+  margin: 8px 0 0;
+}
+
+.comparison dl > div {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 20px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-border);
 }
 
-h1 {
-  margin: 0;
-  font-size: 1.6rem;
-  letter-spacing: -0.025em;
-}
-
-h2 {
-  margin: 0;
-  font-size: 0.95rem;
-}
-
-.summary {
-  margin: 4px 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-}
-
-.badge {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  font-size: 0.75rem;
-}
-
-.unit-bar {
+.comparison dd {
   display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.unit-bar label {
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
-.unit-bar select {
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-size: 0.9rem;
-}
-
-.table-title {
-  margin: 28px 0 10px;
-}
-
-.load-season {
-  display: grid;
-  gap: 8px;
-  margin-top: 28px;
-}
-
-.load-season p {
+  flex-direction: column;
+  align-items: flex-end;
   margin: 0;
+}
+
+.comparison strong {
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.comparison dd .hint {
+  font-size: 0.9rem;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.empty h2 {
+  color: var(--color-text);
+}
+
+.evolution {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.table-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.table-panel h2 {
+  font-size: 1.2rem;
+}
+
+@media (max-width: 767px) {
+  .hidden,
+  .hidden-mobile {
+    display: none !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .evolution {
+    gap: 24px;
+  }
+
+  .table-panel {
+    padding: 24px;
+  }
 }
 </style>

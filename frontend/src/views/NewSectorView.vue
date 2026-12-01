@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import FarmBreadcrumb from '@/components/FarmBreadcrumb.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import UnitsMap from '@/components/UnitsMap.vue'
 import { loadScenarioMap, type ScenarioMap } from '@/api/farm'
 import {
@@ -48,8 +49,15 @@ async function load() {
   }
 }
 
+// Paso 2: con el contorno cerrado se pide el nombre, con uno propuesto
 function onDraw(polygon: PolygonGeoJSON) {
   draft.value = polygon
+  saveError.value = ''
+  if (!name.value.trim()) name.value = `Sector ${(data.value?.units.length ?? 0) + 1}`
+}
+
+function drawAgain() {
+  draft.value = null
   saveError.value = ''
 }
 
@@ -85,8 +93,24 @@ watch(() => route.params.scenarioId, load, { immediate: true })
 </script>
 
 <template>
-  <section class="new-sector-page">
+  <div class="page">
+    <PageHeader
+      title="Nuevo sector"
+      :back="{
+        name: 'scenario',
+        params: { scenarioId: route.params.scenarioId },
+        query: keepSeason(route.query),
+      }"
+      back-label="Cancelar y volver al escenario"
+    >
+      <template #subtitle>
+        <span class="mobile-only">{{
+          draft ? 'Paso 2 de 2: nombre' : 'Paso 1 de 2: dibujar el contorno'
+        }}</span>
+      </template>
+    </PageHeader>
     <FarmBreadcrumb
+      class="desktop-only"
       :steps="[
         {
           label: data?.scenario.name ?? 'Escenario',
@@ -99,18 +123,16 @@ watch(() => route.params.scenarioId, load, { immediate: true })
         { label: 'Nuevo sector' },
       ]"
     />
-    <h1>Nuevo sector</h1>
-    <p v-if="loading">Cargando escenario…</p>
+    <p v-if="loading" class="hint" role="status">Cargando escenario…</p>
     <p v-else-if="missing" class="error" role="alert">{{ missing }}</p>
-    <div v-else-if="error" role="alert">
+    <div v-else-if="error" class="panel" role="alert">
       <p class="error">{{ error }}</p>
       <button type="button" class="btn" @click="load">Reintentar</button>
     </div>
     <div v-else-if="data" class="layout">
-      <div class="map-box panel">
-        <p class="hint">
-          Tocar el ícono del polígono y marcar en el mapa cada esquina. Para cerrar, tocar la
-          primera.
+      <section class="map-box panel" aria-label="Mapa">
+        <p v-if="!draft" class="map-hint mobile-only" role="status">
+          Tocar el ícono del polígono y después cada esquina del sector.
         </p>
         <UnitsMap
           :units="NO_UNITS"
@@ -119,19 +141,43 @@ watch(() => route.params.scenarioId, load, { immediate: true })
           :editing-id="null"
           @draw="onDraw"
         />
-      </div>
+      </section>
       <form class="panel side" novalidate @submit.prevent="save">
-        <div class="field">
-          <label for="unit-name">Nombre</label>
-          <input id="unit-name" v-model="name" maxlength="100" autocomplete="off" />
-        </div>
+        <ol class="steps">
+          <li :aria-current="draft ? undefined : 'step'" :class="{ done: draft }">
+            <span class="step-number" aria-hidden="true">1</span>
+            <div class="step-body">
+              <h2>Dibujar el contorno</h2>
+              <p v-if="!draft" class="hint">
+                Tocar el ícono del polígono y después cada esquina. Para cerrar, tocar la primera.
+              </p>
+              <p v-else class="hint">El contorno quedó cerrado.</p>
+            </div>
+          </li>
+          <li :aria-current="draft ? 'step' : undefined">
+            <span class="step-number" aria-hidden="true">2</span>
+            <div class="step-body">
+              <h2>Nombre</h2>
+              <p v-if="!draft" class="hint">El nombre se pide al terminar.</p>
+              <template v-else>
+                <div class="field">
+                  <label for="unit-name">Nombre del sector</label>
+                  <input id="unit-name" v-model="name" maxlength="100" autocomplete="off" />
+                </div>
+              </template>
+            </div>
+          </li>
+        </ol>
         <p v-if="saveError" class="error" role="alert">{{ saveError }}</p>
         <div class="actions">
           <button class="btn btn-primary" :disabled="saving">
             {{ saving ? 'Guardando…' : 'Guardar sector' }}
           </button>
+          <button v-if="draft" type="button" class="text-button" @click="drawAgain">
+            Volver a dibujar
+          </button>
           <RouterLink
-            class="text-button"
+            class="text-button desktop-only"
             :to="{
               name: 'scenario',
               params: { scenarioId: data.scenario.id },
@@ -143,46 +189,121 @@ watch(() => route.params.scenarioId, load, { immediate: true })
         </div>
       </form>
     </div>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-.new-sector-page {
-  max-width: 1100px;
-}
-
-h1 {
-  font-size: 1.6rem;
-  letter-spacing: -0.025em;
-  margin-bottom: 16px;
-}
-
 .layout {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
-  gap: 16px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .map-box {
-  display: grid;
-  gap: 10px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.map-box :deep(.units-map) {
+  border: 0;
+  border-radius: 0;
+}
+
+.map-hint {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-border);
+  font-weight: 600;
 }
 
 .side {
   display: grid;
+  gap: 16px;
+}
+
+.steps {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
   gap: 14px;
+}
+
+.step-number {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--color-field-border);
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+
+[aria-current='step'] .step-number {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.done .step-number {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.step-body {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.step-body h2 {
+  font-size: 1.1rem;
 }
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 10px 16px;
 }
 
-@media (max-width: 800px) {
+.actions .text-button {
+  min-height: 44px;
+}
+
+/* Celular: el mapa primero; los pasos, debajo */
+@media (max-width: 767px) {
+  .actions .btn-primary {
+    width: 100%;
+  }
+}
+
+/* Computadora: el mapa a la izquierda y los pasos a la derecha */
+@media (min-width: 768px) {
   .layout {
-    grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .side {
+    padding: 24px;
+  }
+}
+
+/* Pantallas medianas: con el menú lateral no entran dos columnas */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

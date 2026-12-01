@@ -113,175 +113,135 @@ function indexValue(index: CorrectionIndex) {
 </script>
 
 <template>
-  <section class="details" aria-labelledby="used-data-heading">
-    <h2 id="used-data-heading">Datos usados</h2>
-    <dl class="data-list">
-      <div v-for="row in rows" :key="row.label">
-        <dt>{{ row.label }}</dt>
-        <dd>
-          <ul v-if="row.animals?.length">
-            <li v-for="animal in row.animals" :key="animal.id">
-              <span>{{ animal.name }}</span> <span>{{ animal.quantity }}</span>
-            </li>
-          </ul>
-          <template v-else>{{ row.value }}</template>
-        </dd>
-        <RouterLink v-if="row.to" :to="row.to">
-          Cambiar <span class="visually-hidden">{{ row.change }}</span>
-        </RouterLink>
-      </div>
-    </dl>
+  <div class="details">
+    <section class="panel used" aria-labelledby="used-data-heading">
+      <h2 id="used-data-heading">Datos usados</h2>
+      <dl class="data-list">
+        <div v-for="row in rows" :key="row.label">
+          <dt>{{ row.label }}</dt>
+          <dd>
+            <ul v-if="row.animals?.length">
+              <li v-for="animal in row.animals" :key="animal.id">
+                <span>{{ animal.name }}</span> <span>{{ animal.quantity }}</span>
+              </li>
+            </ul>
+            <template v-else>{{ row.value }}</template>
+          </dd>
+          <RouterLink v-if="row.to" :to="row.to">
+            Cambiar <span class="visually-hidden">{{ row.change }}</span>
+          </RouterLink>
+        </div>
+      </dl>
+    </section>
 
-    <details class="breakdown">
-      <summary>Desglose del cálculo</summary>
-      <div class="breakdown-body">
-        <table>
-          <caption>
-            Forraje
-            <span class="source">Fuente: Guevara y otros (1995)</span>
-          </caption>
-          <tbody>
-            <tr>
-              <th scope="row">Lluvia de la campaña anterior</th>
-              <td>{{ upToOneDecimal.format(rainfallMm) }} mm</td>
-            </tr>
-            <tr>
-              <th scope="row">Forraje consumible</th>
-              <td>
-                {{ oneDecimal.format(result.pasture_breakdown.consumable_forage_kg_ha_year) }}
-                kg MS/ha/año
-              </td>
-            </tr>
-            <tr>
-              <th scope="row">Consumo anual de un EV</th>
-              <td>
-                {{ integer.format(result.pasture_breakdown.cow_equivalent_dm_intake_kg_year) }}
-                kg MS
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <table>
-          <caption>
-            Receptividad
-          </caption>
-          <tbody>
-            <tr>
-              <th scope="row">Base</th>
-              <td>
-                {{
-                  oneDecimal.format(
-                    result.pasture_breakdown.base_carrying_capacity_ha_per_cow_equivalent,
-                  )
-                }}
-                ha/EV
-              </td>
-            </tr>
-            <tr v-for="index in result.pasture_breakdown.indices" :key="index.code">
-              <th scope="row">{{ indexName(index) }}</th>
-              <td :class="{ muted: !index.applies || index.value === null }">
-                {{ indexValue(index) }}
-              </td>
-            </tr>
-            <tr class="total">
-              <th scope="row">Corregida</th>
-              <td>{{ oneDecimal.format(result.carrying_capacity_ha_per_cow_equivalent) }} ha/EV</td>
-            </tr>
-          </tbody>
-        </table>
-        <table>
-          <caption>
-            Límite por pasto
-          </caption>
-          <tbody>
-            <tr>
-              <th scope="row">Superficie aprovechable</th>
-              <td>{{ oneDecimal.format(result.usable_area_ha) }} ha</td>
-            </tr>
-            <tr class="total">
-              <th scope="row">Límite por pasto</th>
-              <td>{{ oneDecimal.format(result.pasture_limit_cow_equivalents) }} EV</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </details>
-  </section>
+    <section class="panel breakdown" aria-labelledby="breakdown-heading">
+      <h2 id="breakdown-heading">Desglose del cálculo</h2>
+      <dl class="data-list">
+        <div>
+          <dt>Lluvia de la campaña anterior</dt>
+          <dd>{{ upToOneDecimal.format(rainfallMm) }} <span class="unit">mm</span></dd>
+        </div>
+        <div>
+          <dt>Forraje consumible</dt>
+          <dd>
+            {{ oneDecimal.format(result.pasture_breakdown.consumable_forage_kg_ha_year) }}
+            <span class="unit">kg MS/ha/año</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Consumo anual de un EV</dt>
+          <dd>
+            {{ integer.format(result.pasture_breakdown.cow_equivalent_dm_intake_kg_year) }}
+            <span class="unit">kg MS</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Receptividad base</dt>
+          <dd>
+            {{
+              oneDecimal.format(
+                result.pasture_breakdown.base_carrying_capacity_ha_per_cow_equivalent,
+              )
+            }}
+            <span class="unit">ha/EV</span>
+          </dd>
+        </div>
+        <div v-for="index in result.pasture_breakdown.indices" :key="index.code">
+          <dt>{{ indexName(index) }}</dt>
+          <dd :class="{ muted: !index.applies || index.value === null }">
+            {{ indexValue(index) }}
+          </dd>
+        </div>
+        <div>
+          <dt>Receptividad corregida</dt>
+          <dd>
+            {{ oneDecimal.format(result.carrying_capacity_ha_per_cow_equivalent) }}
+            <span class="unit">ha/EV</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Superficie aprovechable</dt>
+          <dd>{{ oneDecimal.format(result.usable_area_ha) }} <span class="unit">ha</span></dd>
+        </div>
+        <div>
+          <dt>Límite por pasto</dt>
+          <dd>
+            {{ oneDecimal.format(result.pasture_limit_cow_equivalents) }}
+            <span class="unit">EV</span>
+          </dd>
+        </div>
+      </dl>
+    </section>
+  </div>
 </template>
 
 <style scoped>
 .details {
-  margin-top: 24px;
+  display: grid;
+  gap: 16px;
+}
+
+.used,
+.breakdown {
+  padding: 0;
+  overflow: hidden;
 }
 
 h2 {
-  margin: 0 0 8px;
-  font-size: 1rem;
+  padding: 16px 20px 4px;
+  font-size: 1.15rem;
 }
 
-.breakdown {
-  margin-top: 24px;
-}
-
-.breakdown summary {
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.breakdown-body {
-  display: grid;
-  gap: 16px;
-  margin-top: 12px;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-surface);
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-
-caption {
-  padding: 0 0 6px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-align: left;
-}
-
-.source {
-  margin-left: 8px;
-  color: var(--color-text-muted);
-  font-weight: 400;
-}
-
-th,
-td {
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-th {
-  font-weight: 400;
-  text-align: left;
-}
-
-td {
-  text-align: right;
-  white-space: nowrap;
-}
-
-tr:last-child > * {
-  border-bottom: 0;
-}
-
-.total > * {
-  font-weight: 600;
+.data-list {
+  border: 0;
+  border-radius: 0;
 }
 
 .muted {
   color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+@media (min-width: 768px) {
+  .details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 24px;
+  }
+
+  h2 {
+    padding: 24px 24px 8px;
+  }
+
+  .data-list > div {
+    padding-inline: 24px;
+  }
+}
+
+/* Pantallas medianas: con el menú lateral no entran dos columnas */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .details {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

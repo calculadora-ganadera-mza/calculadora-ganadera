@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HistoryEntry } from '@/api/history'
-import { headCount, historyCategories, percent } from '../history'
+import { comparisonRows, headCount, historyCategories, percent } from '../history'
 
 const entry = (seasonId: number, categories: HistoryEntry['categories']): HistoryEntry => ({
   season_id: seasonId,
@@ -49,5 +49,40 @@ describe('percent', () => {
     expect(percent(0.204)).toBe(20)
     expect(percent(0)).toBe(0)
     expect(percent(null)).toBeNull()
+  })
+})
+
+describe('comparisonRows', () => {
+  const before = {
+    ...entry(1, [
+      { ...COW, quantity: 58 },
+      { ...BULL, quantity: 3 },
+    ]),
+    weaning_rate: 0.68,
+    replacement_rate: 0.21,
+    rainfall_mm: 290,
+  }
+  const now = {
+    ...entry(2, [
+      { ...COW, quantity: 60 },
+      { ...BULL, quantity: 3 },
+    ]),
+    weaning_rate: 0.7,
+    replacement_rate: 0.2,
+    rainfall_mm: null,
+  }
+  const categories = [
+    { id: 1, name: 'Vaca' },
+    { id: 2, name: 'Toro' },
+  ]
+
+  it('dice cuánto cambió cada dato contra la campaña anterior', () => {
+    expect(comparisonRows(now, before, categories)).toEqual([
+      { label: 'Vaca', value: '60', change: '2 más' },
+      { label: 'Toro', value: '3', change: 'Igual' },
+      { label: 'Destete', value: '70 %', change: '2 puntos más' },
+      { label: 'Reposición', value: '20 %', change: '1 punto menos' },
+      { label: 'Lluvia', value: '—', change: '' },
+    ])
   })
 })

@@ -11,8 +11,9 @@ import { listParameters, type Parameter } from '@/api/referenceData'
 import AppModal from '@/components/AppModal.vue'
 import CalculationDetails from '@/components/CalculationDetails.vue'
 import CarryingCapacityResults from '@/components/CarryingCapacityResults.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import { oneDecimal, upToOneDecimal } from '@/utils/format'
-import { seasonLabel } from '@/utils/season'
+import { seasonName } from '@/utils/season'
 
 const route = useRoute()
 const router = useRouter()
@@ -120,117 +121,125 @@ watch(
 </script>
 
 <template>
-  <section class="saved-page">
-    <nav class="breadcrumb" aria-label="Ubicación">
+  <div class="page">
+    <PageHeader
+      title="Receptividad"
+      :subtitle="
+        calculation
+          ? `${calculation.production_unit_name}, campaña ${seasonName(calculation.season_start_date, calculation.season_end_date)}`
+          : 'Cálculo guardado'
+      "
+      back="/calculators"
+      back-label="Volver a Calculadoras"
+    >
+      <template v-if="calculation" #title-extra>
+        <span class="tag kind-tag desktop-only">{{ kindLabel }}</span>
+      </template>
+      <template v-if="calculation" #actions>
+        <button class="btn danger-button" type="button" :disabled="deleting" @click="askDelete">
+          Borrar<span class="desktop-only">&nbsp;cálculo</span>
+        </button>
+      </template>
+    </PageHeader>
+    <nav class="breadcrumb desktop-only" aria-label="Ubicación">
       <RouterLink to="/calculators">Calculadoras</RouterLink>
       <span aria-hidden="true">›</span>
       <span>Cálculo guardado</span>
     </nav>
 
-    <p v-if="loading">Cargando cálculo guardado…</p>
-    <div v-else-if="error" class="error" role="alert">
-      <p>{{ error }}</p>
-      <button type="button" @click="load">Reintentar</button>
+    <p v-if="loading" class="hint" role="status">Cargando cálculo guardado…</p>
+    <div v-else-if="error" class="panel" role="alert">
+      <p class="error">{{ error }}</p>
+      <button type="button" class="btn" @click="load">Reintentar</button>
     </div>
     <template v-else-if="calculation">
-      <header class="saved-header">
+      <dl class="context-list">
         <div>
-          <div class="title-row">
-            <h1>Receptividad</h1>
-            <span class="tag" :class="{ result: calculation.kind === 'result' }">
-              {{ kindLabel }}
-            </span>
-          </div>
-          <dl class="context-list">
-            <div>
-              <dt>Escenario</dt>
-              <dd>{{ calculation.scenario_name }}</dd>
-            </div>
-            <div>
-              <dt>Sector</dt>
-              <dd>{{ calculation.production_unit_name }}</dd>
-            </div>
-            <div>
-              <dt>Campaña</dt>
-              <dd>{{ seasonLabel(calculation.season_start_date, calculation.season_end_date) }}</dd>
-            </div>
-            <div>
-              <dt>Guardado</dt>
-              <dd>{{ savedAtLabel }}</dd>
-            </div>
-          </dl>
+          <dt>Tipo</dt>
+          <dd>{{ kindLabel }}</dd>
         </div>
-        <button class="btn danger-button" type="button" :disabled="deleting" @click="askDelete">
-          Borrar cálculo
-        </button>
-      </header>
+        <div>
+          <dt>Escenario</dt>
+          <dd>{{ calculation.scenario_name }}</dd>
+        </div>
+        <div>
+          <dt>Guardado</dt>
+          <dd>{{ savedAtLabel }}</dd>
+        </div>
+      </dl>
       <p v-if="deleteError && !confirmingDelete" class="error" role="alert">{{ deleteError }}</p>
 
       <CarryingCapacityResults
         :result="calculation.result"
         :rainfall-mm="calculation.input.rainfall_mm"
-      />
-      <CalculationDetails
-        :result="calculation.result"
-        :rainfall-mm="calculation.input.rainfall_mm"
-        :herd="calculation.input"
-        :categories="calculation.reference_values.animal_categories"
-        :bulls-per100-cows="calculation.input.bulls_per_100_cows"
-      />
-
-      <details class="reference-values">
-        <summary>Valores de referencia usados</summary>
-        <div class="reference-body">
-          <div class="table-wrap">
-            <table class="data-table">
-              <caption>
-                Categorías animales
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Categoría</th>
-                  <th scope="col" class="number">EV</th>
-                  <th scope="col" class="number">Agua verano (L/día)</th>
-                  <th scope="col" class="number">Agua invierno (L/día)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="category in calculation.reference_values.animal_categories"
-                  :key="category.id"
-                >
-                  <td>{{ category.name }}</td>
-                  <td class="number">{{ oneDecimal.format(category.cow_equivalent) }}</td>
-                  <td class="number">{{ upToOneDecimal.format(category.summer_water_l_day) }}</td>
-                  <td class="number">{{ upToOneDecimal.format(category.winter_water_l_day) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div v-if="parameterRows.length" class="table-wrap">
-            <p v-if="parametersError" class="hint" role="status">
-              No se pudieron cargar las descripciones de los parámetros.
-            </p>
-            <table class="data-table">
-              <caption>
-                Parámetros
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Parámetro</th>
-                  <th scope="col" class="number">Valor</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in parameterRows" :key="row.key">
-                  <td>{{ row.description }}</td>
-                  <td class="number">{{ row.formatted }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </details>
+      >
+        <template #details>
+          <CalculationDetails
+            :result="calculation.result"
+            :rainfall-mm="calculation.input.rainfall_mm"
+            :herd="calculation.input"
+            :categories="calculation.reference_values.animal_categories"
+            :bulls-per100-cows="calculation.input.bulls_per_100_cows"
+          />
+          <details class="panel reference-values">
+            <summary>Valores con los que se calculó</summary>
+            <div class="reference-body">
+              <div class="table-wrap">
+                <table class="data-table">
+                  <caption>
+                    Categorías animales
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Categoría</th>
+                      <th scope="col" class="number">EV</th>
+                      <th scope="col" class="number">Agua verano (L/día)</th>
+                      <th scope="col" class="number">Agua invierno (L/día)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="category in calculation.reference_values.animal_categories"
+                      :key="category.id"
+                    >
+                      <td>{{ category.name }}</td>
+                      <td class="number">{{ oneDecimal.format(category.cow_equivalent) }}</td>
+                      <td class="number">
+                        {{ upToOneDecimal.format(category.summer_water_l_day) }}
+                      </td>
+                      <td class="number">
+                        {{ upToOneDecimal.format(category.winter_water_l_day) }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div v-if="parameterRows.length" class="table-wrap">
+                <p v-if="parametersError" class="hint" role="status">
+                  No se pudieron cargar las descripciones de los parámetros.
+                </p>
+                <table class="data-table">
+                  <caption>
+                    Parámetros
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Parámetro</th>
+                      <th scope="col" class="number">Valor</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="row in parameterRows" :key="row.key">
+                      <td>{{ row.description }}</td>
+                      <td class="number">{{ row.formatted }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+        </template>
+      </CarryingCapacityResults>
 
       <AppModal v-if="confirmingDelete" title="Borrar cálculo guardado" @close="cancelDelete">
         <p>
@@ -254,90 +263,76 @@ watch(
         </div>
       </AppModal>
     </template>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-.saved-page {
-  max-width: 1100px;
-}
 .breadcrumb {
   display: flex;
   gap: 8px;
-  margin-bottom: 20px;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
-.breadcrumb a {
-  color: var(--color-primary);
+
+.kind-tag {
+  background: var(--color-brand-soft);
+  color: var(--color-brand-text);
 }
-.saved-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px 24px;
-  margin-bottom: 16px;
-}
-.title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-.title-row h1 {
-  margin: 0;
-}
-.tag.result {
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-}
+
 .context-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 6px 0 0;
+  gap: 4px 24px;
+  margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.9rem;
 }
-.context-list > div {
+
+.context-list div {
   display: flex;
-  gap: 4px;
+  gap: 6px;
 }
+
 .context-list dd {
   margin: 0;
   color: var(--color-text);
+  font-weight: 600;
 }
-.danger-button {
+
+.reference-values summary {
   min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reference-body {
+  display: grid;
+  gap: 20px;
+  margin-top: 12px;
+}
+
+.reference-body caption {
+  padding-bottom: 8px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.danger-button {
   border-color: var(--color-danger);
   color: var(--color-danger);
 }
-.modal-error {
-  margin-bottom: 12px;
-}
+
 .modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 16px;
 }
-.reference-values {
-  margin-top: 24px;
-}
-.reference-values summary {
-  font-weight: 600;
-  cursor: pointer;
-}
-.reference-body {
-  display: grid;
-  gap: 16px;
-  margin-top: 12px;
-}
-.reference-body caption {
-  padding: 0 0 6px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-align: left;
+
+.modal-actions .danger-button {
+  background: var(--color-danger);
+  color: #fff;
 }
 </style>

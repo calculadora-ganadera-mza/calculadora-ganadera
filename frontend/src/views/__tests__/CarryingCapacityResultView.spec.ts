@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type DOMWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import CarryingCapacityResultView from '../CarryingCapacityResultView.vue'
 import {
@@ -126,6 +126,12 @@ async function open() {
   return wrapper
 }
 
+// Texto de un botón que en el celular se acorta: el nombre completo
+function fullLabel(button: DOMWrapper<Element>) {
+  const full = button.find('.desktop-only')
+  return full.exists() ? full.text() : button.text()
+}
+
 // Celdas de cada fila de la tabla del agua
 function waterRows(wrapper: Awaited<ReturnType<typeof open>>) {
   return wrapper
@@ -138,21 +144,23 @@ describe('Resultado de receptividad', () => {
     const wrapper = await open()
 
     expect(calculateCarryingCapacity).toHaveBeenCalledWith(2, { ...herd, rainfall_mm: 300 })
-    expect(wrapper.find('.subtitle').text()).toContain('La EsperanzaSector 1Campaña 2026/27')
-    const sector = wrapper.findAll('a').find((a) => a.text() === 'ver sector')!
+    expect(wrapper.find('.subtitle').text()).toBe('Sector 1, campaña 2026/27')
+    const sector = wrapper.findAll('a').find((a) => a.text() === 'La Esperanza, Sector 1')!
     expect(sector.attributes('href')).toBe('/farm/7/sectors/2?season=12')
+    // El rodeo máximo va primero y destacado
     expect(wrapper.findAll('.kpi .value').map((value) => value.text())).toEqual([
+      '60,7 EV',
       '15,1 ha/EV',
       '65,0 EV',
       '60,7 EV',
-      '60,7 EV',
     ])
     expect(wrapper.findAll('.kpi .sub').map((sub) => sub.text())).toEqual([
+      'Limita el agua',
       '300 mm de lluvia',
       '981,8 ha aprovechables',
       '4.200 L/día de reposición',
-      'Limita el agua',
     ])
+    expect(wrapper.get('.kpi.max').classes()).toContain('main-value')
     expect(wrapper.find('.tag.warn').exists()).toBe(false)
   })
 
@@ -170,7 +178,7 @@ describe('Resultado de receptividad', () => {
     const wrapper = await open()
 
     expect(wrapper.find('.tag.warn').text()).toBe('Falta un índice')
-    expect(wrapper.find('.kpi').text()).toContain(
+    expect(wrapper.find('.indicators .kpi').text()).toContain(
       'Falta cargar algún índice de corrección: se calculó sin él.',
     )
   })
@@ -271,10 +279,10 @@ describe('Resultado de receptividad', () => {
     const buttons = wrapper.findAll('.term button')
 
     expect(buttons.map((button) => button.text())).toEqual([
+      'Rodeo máximo',
       'Receptividad',
       'Límite por pasto',
       'Límite por agua',
-      'Rodeo máximo',
       'Por encima',
       'Agua para aprovechar todo el pasto',
     ])
@@ -294,7 +302,7 @@ describe('Resultado de receptividad', () => {
     const max = wrapper.get('.kpi.max')
 
     expect(max.get('.value').text()).toBe('65,0 EV')
-    expect(max.get('.tag').text()).toBe('Limita el pasto')
+    expect(max.get('.sub').text()).toBe('Limita el pasto')
   })
 
   it('aclara en el límite por agua por qué no se evaluó', async () => {
@@ -307,7 +315,7 @@ describe('Resultado de receptividad', () => {
     })
 
     const wrapper = await open()
-    const water = wrapper.findAll('.kpi')[2]!
+    const water = wrapper.findAll('.indicators .kpi')[2]!
 
     expect(water.get('.value').text()).toBe('Sin evaluar')
     expect(water.get('.sub').text()).toBe(message)
@@ -325,7 +333,7 @@ describe('Resultado de receptividad', () => {
     })
 
     const wrapper = await open()
-    const water = wrapper.findAll('.kpi')[2]!
+    const water = wrapper.findAll('.indicators .kpi')[2]!
 
     expect(water.get('.tag.warn').text()).toBe('Datos parciales')
     expect(water.text()).toContain(message)
@@ -381,7 +389,7 @@ describe('Resultado de receptividad', () => {
     const wrapper = await open()
 
     const rows = wrapper
-      .findAll('.details .data-list > div')
+      .findAll('.details .used .data-list > div')
       .map((row) => [row.get('dt').text(), row.get('dd').text()])
     expect(rows).toEqual([
       ['Lluvia de la campaña anterior', '300 mm'],
@@ -395,31 +403,30 @@ describe('Resultado de receptividad', () => {
       ['Superficie aprovechable', '981,8 de 1.000,0 ha'],
       ['Reposición de las aguadas', '4.200 L/día'],
     ])
-    const links = wrapper.findAll('.details .data-list a')
+    const links = wrapper.findAll('.details .used .data-list a')
     expect(links).toHaveLength(10)
     expect(links[0]!.attributes('href')).toBe('/farm/7?season=12')
     expect(links[0]!.text()).toBe('Cambiar la lluvia')
     expect(links[2]!.attributes('href')).toBe('/farm/7/sectors/2?season=12')
   })
 
-  it('muestra el desglose plegado con el forraje, la receptividad base y cada índice', async () => {
+  it('muestra el desglose con el forraje, la receptividad base y cada índice', async () => {
     const wrapper = await open()
 
-    const details = wrapper.get('details.breakdown')
-    expect(details.attributes('open')).toBeUndefined()
-    expect(details.get('summary').text()).toBe('Desglose del cálculo')
-    const cells = details
-      .findAll('tr')
-      .map((row) => row.findAll('th, td').map((cell) => cell.text()))
+    const breakdown = wrapper.get('.breakdown')
+    expect(breakdown.get('h2').text()).toBe('Desglose del cálculo')
+    const cells = breakdown
+      .findAll('.data-list > div')
+      .map((row) => [row.get('dt').text(), row.get('dd').text()])
     expect(cells).toEqual([
       ['Lluvia de la campaña anterior', '300 mm'],
       ['Forraje consumible', '217,8 kg MS/ha/año'],
       ['Consumo anual de un EV', '3.285 kg MS'],
-      ['Base', '15,1 ha/EV'],
+      ['Receptividad base', '15,1 ha/EV'],
       ['Índice por estado del campo (bueno)', 'Sin valor'],
       ['Índice por destete precoz', 'No marcado'],
       ['Índice por suplementación', '1,25'],
-      ['Corregida', '15,1 ha/EV'],
+      ['Receptividad corregida', '15,1 ha/EV'],
       ['Superficie aprovechable', '981,8 ha'],
       ['Límite por pasto', '65,0 EV'],
     ])
@@ -443,8 +450,9 @@ describe('Resultado de receptividad', () => {
     })
 
     const wrapper = await open()
-    const buttons = wrapper.findAll('.save-actions button')
-    expect(buttons.map((button) => button.text())).toEqual(['Guardar como resultado de la campaña'])
+    // «Simular» está solo en el celular; se toma el nombre completo de cada botón
+    const buttons = wrapper.findAll('.save-actions button:not(.mobile-only)')
+    expect(buttons.map(fullLabel)).toEqual(['Guardar como resultado de la campaña'])
 
     await buttons[0]!.trigger('click')
     await flushPromises()
@@ -479,8 +487,8 @@ describe('Resultado de receptividad', () => {
     await wrapper.get('.simulate-button').trigger('click')
 
     // Antes de recalcular aparecen los dos botones, ambos deshabilitados
-    const saveButtons = () => wrapper.findAll('.save-actions button')
-    expect(saveButtons().map((button) => button.text())).toEqual([
+    const saveButtons = () => wrapper.findAll('.save-actions button:not(.mobile-only)')
+    expect(saveButtons().map(fullLabel)).toEqual([
       'Guardar como resultado de la campaña',
       'Guardar como simulación',
     ])

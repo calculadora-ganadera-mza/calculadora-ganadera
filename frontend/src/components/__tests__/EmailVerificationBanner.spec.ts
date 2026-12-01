@@ -76,7 +76,10 @@ describe('EmailVerificationBanner', () => {
   it('pide un código nuevo', async () => {
     const wrapper = mountWith()
 
-    await wrapper.find('button[type="button"]').trigger('click')
+    await wrapper
+      .findAll('button[type="button"]')
+      .find((button) => button.text() === 'Enviar un código nuevo')!
+      .trigger('click')
     await flushPromises()
 
     expect(resendVerification).toHaveBeenCalled()

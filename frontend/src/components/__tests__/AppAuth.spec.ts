@@ -62,7 +62,10 @@ describe('aplicación con sesión iniciada', () => {
     await router.push('/login?reset=1')
     await flushPromises()
     expect(wrapper.find('[role="status"]').text()).toContain('La contraseña se actualizó')
-    await wrapper.find('button[type="button"]').trigger('click')
+    await wrapper
+      .findAll('button[type="button"]')
+      .find((button) => button.text() === 'Crear una cuenta')!
+      .trigger('click')
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
 
     wrapper.unmount()

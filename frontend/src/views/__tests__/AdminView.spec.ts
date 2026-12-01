@@ -40,7 +40,7 @@ const COW = {
 }
 
 async function mountView() {
-  const wrapper = mount(AdminView)
+  const wrapper = mount(AdminView, { global: { stubs: { RouterLink: true } } })
   await flushPromises()
   return wrapper
 }

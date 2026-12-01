@@ -11,6 +11,8 @@ const code = ref('')
 const pending = ref<'verify' | 'resend' | null>(null)
 const error = ref('')
 const sent = ref(false)
+// En el celular, si el formulario del código está a la vista
+const open = ref(false)
 
 async function verify() {
   error.value = ''
@@ -50,14 +52,37 @@ async function resend() {
 <template>
   <section
     v-if="user && !user.email_verified"
-    class="verification"
+    class="verification notice"
+    :class="{ open }"
     aria-label="Verificación del correo"
   >
-    <p>
-      <strong>Falta verificar el correo {{ user.email }}.</strong>
-      Hay que escribir el código de 6 dígitos que llegó a ese correo.
-    </p>
-    <form class="row" novalidate @submit.prevent="verify">
+    <div class="summary">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+        <path
+          d="M12 3l9 16H3zM12 10v4M12 17h.01"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <p>
+        <strong>Falta verificar el correo.</strong>
+        <span class="sent-to"> Código enviado a {{ user.email }}.</span>
+      </p>
+      <!-- En el celular el formulario queda a un toque -->
+      <button
+        type="button"
+        class="btn toggle"
+        :aria-expanded="open"
+        aria-controls="verification-form"
+        @click="open = !open"
+      >
+        {{ open ? 'Ocultar' : 'Verificar' }}
+      </button>
+    </div>
+    <form id="verification-form" class="row" novalidate @submit.prevent="verify">
       <label for="verification-code">Código</label>
       <input
         id="verification-code"
@@ -82,23 +107,39 @@ async function resend() {
 <style scoped>
 .verification {
   display: grid;
-  gap: 8px;
-  margin-bottom: 16px;
-  padding: 12px 16px;
-  border-radius: 8px;
-  background: var(--color-warning-soft);
+  gap: 12px;
+  color: var(--color-text);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.summary svg {
+  flex: none;
   color: var(--color-warning);
 }
 
-.verification p {
-  margin: 0;
+.summary p {
+  flex: 1;
 }
 
+.sent-to {
+  display: none;
+}
+
+/* Celular: el formulario aparece al tocar «Verificar» */
 .row {
-  display: flex;
+  display: none;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
+}
+
+.open .row {
+  display: flex;
 }
 
 label {
@@ -106,14 +147,19 @@ label {
 }
 
 input {
-  width: 120px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
+  width: 140px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--color-field-border);
+  border-radius: 10px;
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
   letter-spacing: 0.15em;
+}
+
+.text-button {
+  min-height: 48px;
 }
 
 .text-button:disabled {
@@ -123,5 +169,20 @@ input {
 
 .sent {
   color: var(--color-success);
+}
+
+/* Computadora: todo a la vista, en una sola franja */
+@media (min-width: 768px) {
+  .sent-to {
+    display: inline;
+  }
+
+  .toggle {
+    display: none;
+  }
+
+  .row {
+    display: flex;
+  }
 }
 </style>

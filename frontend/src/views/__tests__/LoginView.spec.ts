@@ -23,9 +23,17 @@ async function open() {
   return { router, wrapper }
 }
 
+// Pasa de iniciar sesión a crear cuenta con el botón de abajo
+function switchMode(wrapper: Awaited<ReturnType<typeof open>>['wrapper']) {
+  return wrapper
+    .findAll('button[type="button"]')
+    .find((button) => button.text() === 'Crear una cuenta')!
+    .trigger('click')
+}
+
 // Pasa a crear cuenta y la envía con datos completos
 async function createAccount(wrapper: Awaited<ReturnType<typeof open>>['wrapper']) {
-  await wrapper.findAll('button[type="button"]')[0]!.trigger('click')
+  await switchMode(wrapper)
   const [name, email, password] = wrapper.findAll('input')
   await name!.setValue('Ana Pérez')
   await email!.setValue('ana@example.com')
@@ -44,7 +52,7 @@ describe('Iniciar sesión y crear cuenta', () => {
     const { wrapper } = await open()
     expect(wrapper.find('#password-hint').exists()).toBe(false)
 
-    await wrapper.findAll('button[type="button"]')[0]!.trigger('click')
+    await switchMode(wrapper)
 
     expect(document.title).toBe('Crear cuenta')
     expect(wrapper.get('#password-hint').text()).toBe('Mínimo 8 caracteres.')

@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import PageHeader from '@/components/PageHeader.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { listAnimalCategories, listHerds, type AnimalCategory, type Herd } from '@/api/herds'
 import { listProductionUnits, type ProductionUnit } from '@/api/productionUnits'
 import { listScenarios, listSeasons, type Scenario, type Season } from '@/api/scenarios'
 import { loadedAnimals, RANGE_CONDITION_LABELS } from '@/utils/herd'
-import { pickSeason, seasonLabel } from '@/utils/season'
+import { pickSeason, seasonName } from '@/utils/season'
 import { integer, oneDecimal, upToOneDecimal } from '@/utils/format'
 
 const route = useRoute()
@@ -168,142 +169,255 @@ function calculate() {
 </script>
 
 <template>
-  <section class="carrying-capacity-page">
-    <nav class="breadcrumb" aria-label="Ubicación">
+  <div class="page">
+    <PageHeader
+      title="Calcular receptividad"
+      back="/calculators"
+      back-label="Volver a Calculadoras"
+    />
+    <nav class="breadcrumb desktop-only" aria-label="Ubicación">
       <RouterLink to="/calculators">Calculadoras</RouterLink>
       <span aria-hidden="true">›</span>
-      <span>Receptividad</span>
+      <span aria-current="page">Receptividad</span>
     </nav>
-    <h1>Calcular receptividad</h1>
     <p v-if="rainfallSaved" class="saved" role="status">
       Lluvia guardada.{{ ready ? ' Ya se puede calcular.' : '' }}
     </p>
-    <form class="card" @submit.prevent="calculate">
-      <label>
-        Escenario
-        <select v-model="scenarioId" :disabled="loading" @change="loadScenario()">
-          <option v-for="scenario in scenarios" :key="scenario.id" :value="scenario.id">
-            {{ scenario.name }}
-          </option>
-        </select>
-      </label>
-      <label>
-        Sector
-        <select v-model="unitId" :disabled="loading">
-          <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
-        </select>
-      </label>
-      <label>
-        Campaña
-        <select v-model="seasonId" :disabled="loading">
-          <option v-for="season in seasons" :key="season.id" :value="season.id">
-            {{ seasonLabel(season.start_date, season.end_date) }}
-            {{ season.is_current ? '(actual)' : '' }}
-          </option>
-        </select>
-      </label>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
-      <button type="submit" :disabled="!ready">Calcular</button>
-    </form>
-    <section v-if="calculationData" class="calculation-data" aria-labelledby="data-heading">
-      <h2 id="data-heading">Datos del cálculo</h2>
-      <dl class="data-list">
-        <div v-for="row in calculationData" :key="row.label">
-          <dt>{{ row.label }}</dt>
-          <dd>
-            <ul v-if="row.animals?.length">
-              <li v-for="animal in row.animals" :key="animal.id">
-                <span>{{ animal.name }}</span> <span>{{ animal.quantity }}</span>
-              </li>
-            </ul>
-            <template v-else-if="row.value">{{ row.value }}</template>
-            <span v-else class="tag warn">Falta</span>
-          </dd>
-          <RouterLink v-if="row.value === undefined" :to="row.to">
-            Cargar <span class="visually-hidden">{{ row.load }}</span>
-          </RouterLink>
+    <form class="layout" @submit.prevent="calculate">
+      <fieldset class="panel choose">
+        <legend class="desktop-only">Qué calcular</legend>
+        <div class="field">
+          <label for="calc-scenario">Escenario</label>
+          <select
+            id="calc-scenario"
+            v-model="scenarioId"
+            :disabled="loading"
+            @change="loadScenario()"
+          >
+            <option v-for="scenario in scenarios" :key="scenario.id" :value="scenario.id">
+              {{ scenario.name }}
+            </option>
+          </select>
         </div>
-      </dl>
-    </section>
-  </section>
+        <div class="field-row">
+          <div class="field">
+            <label for="calc-unit">Sector</label>
+            <select id="calc-unit" v-model="unitId" :disabled="loading">
+              <option v-for="unit in units" :key="unit.id" :value="unit.id">
+                {{ unit.name }}
+              </option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="calc-season">Campaña</label>
+            <select id="calc-season" v-model="seasonId" :disabled="loading">
+              <option v-for="season in seasons" :key="season.id" :value="season.id">
+                {{ seasonName(season.start_date, season.end_date) }}
+                {{ season.is_current ? '(actual)' : '' }}
+              </option>
+            </select>
+          </div>
+        </div>
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+      </fieldset>
+      <section v-if="calculationData" class="panel calculation-data" aria-labelledby="data-heading">
+        <div class="data-heading">
+          <h2 id="data-heading">Datos del cálculo</h2>
+          <span v-if="ready" class="tag complete">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M5 12l5 5 9-10" />
+            </svg>
+            Completos
+          </span>
+        </div>
+        <dl class="data-list">
+          <div v-for="row in calculationData" :key="row.label">
+            <dt>
+              <svg
+                v-if="row.value !== undefined"
+                class="ok-icon"
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                aria-hidden="true"
+              >
+                <path d="M5 12l5 5 9-10" />
+              </svg>
+              {{ row.label }}
+            </dt>
+            <dd>
+              <ul v-if="row.animals?.length">
+                <li v-for="animal in row.animals" :key="animal.id">
+                  <span>{{ animal.name }}</span> <span>{{ animal.quantity }}</span>
+                </li>
+              </ul>
+              <template v-else-if="row.value">{{ row.value }}</template>
+              <span v-else class="tag warn">Falta</span>
+            </dd>
+            <RouterLink v-if="row.value === undefined" :to="row.to">
+              Cargar <span class="visually-hidden">{{ row.load }}</span>
+            </RouterLink>
+          </div>
+        </dl>
+      </section>
+      <div class="submit-bar">
+        <button class="btn btn-primary" type="submit" :disabled="!ready">Calcular</button>
+      </div>
+    </form>
+  </div>
 </template>
 
 <style scoped>
-.carrying-capacity-page {
-  max-width: 1100px;
-}
 .breadcrumb {
   display: flex;
   gap: 8px;
-  margin-bottom: 20px;
-  font-size: 0.8rem;
   color: var(--color-text-muted);
 }
-.breadcrumb a {
-  color: var(--color-primary);
-}
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 420px;
-  padding: 18px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+
+.saved {
+  padding: 12px 16px;
   border-radius: 12px;
-}
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  background: var(--color-brand-soft);
+  color: var(--color-success);
   font-weight: 600;
 }
-select {
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-weight: 400;
+
+.layout {
+  display: contents;
 }
-.saved {
-  max-width: 420px;
-  margin: 0 0 16px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-}
-.calculation-data {
-  max-width: 560px;
-  margin-top: 24px;
-}
-.calculation-data h2 {
-  margin: 0 0 8px;
-  font-size: 1rem;
-}
-.hint {
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-  font-weight: 400;
-}
-.error {
+
+.choose {
+  display: grid;
+  gap: 14px;
   margin: 0;
-  color: var(--color-danger);
 }
-button {
-  min-height: 44px;
+
+.choose legend {
+  float: left;
+  margin-bottom: 4px;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.calculation-data {
+  padding: 0;
+  overflow: hidden;
+}
+
+.data-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px 8px;
+}
+
+.calculation-data .data-list {
   border: 0;
-  border-radius: 8px;
-  background: var(--color-primary);
-  color: var(--color-surface);
-  font: inherit;
-  cursor: pointer;
+  border-radius: 0;
 }
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+
+.data-list dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ok-icon {
+  flex: none;
+  color: var(--color-success);
+}
+
+.complete {
+  background: var(--color-brand-soft);
+  color: var(--color-success);
+}
+
+/* Celular: «Calcular» queda abajo, siempre a mano */
+.submit-bar {
+  position: sticky;
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
+  z-index: 800;
+  margin: auto -16px 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-background);
+}
+
+.submit-bar .btn {
+  width: 100%;
+}
+
+/* Computadora: «Qué calcular» a la izquierda y los datos a la derecha */
+@media (min-width: 768px) {
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+    grid-template-areas:
+      'choose data'
+      'submit data';
+    gap: 0 24px;
+    align-items: start;
+  }
+
+  .choose {
+    grid-area: choose;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    border-bottom: 0;
+  }
+
+  .field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calculation-data {
+    grid-area: data;
+  }
+
+  .data-heading {
+    padding: 24px 24px 8px;
+  }
+
+  .submit-bar {
+    grid-area: submit;
+    position: static;
+    margin: 0;
+    padding: 0 24px 24px;
+    border: 1px solid var(--color-border);
+    border-top: 0;
+    border-radius: 0 0 16px 16px;
+    background: var(--color-surface);
+  }
+}
+
+/* Pantallas medianas: con el menú lateral no entran dos columnas */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'choose'
+      'submit'
+      'data';
+    row-gap: 0;
+  }
+
+  .calculation-data {
+    margin-top: 24px;
+  }
 }
 </style>

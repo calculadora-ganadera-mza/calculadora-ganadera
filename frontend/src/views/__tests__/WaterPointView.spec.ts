@@ -113,7 +113,7 @@ describe('Editar aguada', () => {
     vi.mocked(waterRequest).mockResolvedValue({ ...WELL, shared: true })
     const { wrapper, router } = await openAt('/farm/7/sectors/1/water-points/10')
 
-    expect(wrapper.get('h1').text()).toBe('Editar aguada')
+    expect(wrapper.get('h1').text()).toBe('Aguada 1')
     expect(wrapper.get<HTMLInputElement>('#water-name').element.value).toBe('Aguada 1')
     expect(wrapper.getComponent({ name: 'UnitsMap' }).props('editingWaterId')).toBe(10)
     await wrapper.get('input[type="checkbox"]').setValue(true)
@@ -178,6 +178,27 @@ describe('Editar aguada', () => {
     )
     expect(map.props('waterPosition')).toBeNull()
     expect(confirmSharing).not.toHaveBeenCalled()
+  })
+
+  it('elimina la aguada y vuelve al sector', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
+    vi.mocked(waterRequest).mockResolvedValue(undefined)
+    const { wrapper, router } = await openAt('/farm/7/sectors/1/water-points/10?season=12')
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Eliminar')!
+      .trigger('click')
+    await flushPromises()
+
+    expect(waterRequest).toHaveBeenCalledWith('/water-points/10', 'DELETE')
+    expect(router.currentRoute.value.fullPath).toBe('/farm/7/sectors/1?season=12')
+  })
+
+  it('una aguada nueva no ofrece eliminar', async () => {
+    const { wrapper } = await openAt('/farm/7/sectors/1/water-points/new')
+
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Eliminar')).toBe(false)
   })
 
   it('avisa si la aguada no es de ese sector, sin ofrecer reintentar', async () => {

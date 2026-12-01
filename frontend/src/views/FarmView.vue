@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import PageHeader from '@/components/PageHeader.vue'
 import AppModal from '@/components/AppModal.vue'
 import ScenarioForm from '@/components/ScenarioForm.vue'
 import { ApiError } from '@/api/errors'
@@ -95,41 +96,69 @@ watch(() => route.name, load, { immediate: true })
 </script>
 
 <template>
-  <section class="farm-page">
-    <h1>Mi campo</h1>
-    <p v-if="loading">Cargando…</p>
-    <div v-else-if="loadError" role="alert">
+  <div class="page">
+    <PageHeader title="Mi campo">
+      <template v-if="rows.length" #actions>
+        <button type="button" class="btn btn-primary" @click="creating = true">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path
+              d="M12 5v14M5 12h14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+            />
+          </svg>
+          Nuevo escenario
+        </button>
+      </template>
+    </PageHeader>
+    <p v-if="loading" class="hint" role="status">Cargando…</p>
+    <div v-else-if="loadError" class="panel" role="alert">
       <p class="error">{{ loadError }}</p>
       <button type="button" class="btn" @click="load">Reintentar</button>
     </div>
     <template v-else-if="rows.length">
-      <div class="section-heading">
-        <h2>Escenarios</h2>
-        <button type="button" class="btn" @click="creating = true">Nuevo escenario</button>
-      </div>
-      <p v-if="actionError" class="error action-error" role="alert">{{ actionError }}</p>
-      <div class="table-wrap">
-        <table class="data-table">
+      <p v-if="actionError" class="error" role="alert">{{ actionError }}</p>
+      <section class="scenarios-panel">
+        <table class="data-table stack-table">
+          <caption class="visually-hidden">
+            Escenarios
+          </caption>
           <thead>
             <tr>
-              <th>Escenario</th>
-              <th class="number">Sectores</th>
-              <th class="number">Superficie</th>
-              <th>Última campaña</th>
-              <th><span class="visually-hidden">Acciones</span></th>
+              <th scope="col">Escenario</th>
+              <th scope="col" class="number">Sectores</th>
+              <th scope="col" class="number">Superficie</th>
+              <th scope="col">Última campaña</th>
+              <th scope="col"><span class="visually-hidden">Acciones</span></th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="row in rows" :key="row.id">
-              <td>
-                <RouterLink :to="{ name: 'scenario', params: { scenarioId: row.id } }">
-                  {{ row.name }}
-                </RouterLink>
-                <span v-if="row.is_main" class="main-badge">Principal</span>
+              <td class="row-title">
+                <span class="name-cell">
+                  <RouterLink :to="{ name: 'scenario', params: { scenarioId: row.id } }">
+                    {{ row.name }}
+                  </RouterLink>
+                  <span v-if="row.is_main" class="tag main-tag">
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                      <path
+                        d="M9 3h6l-1 6 4 4H6l4-4-1-6zM12 13v8"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    Principal
+                  </span>
+                </span>
               </td>
-              <td class="number">{{ row.unitCount }}</td>
-              <td class="number">{{ hectares(row.areaHa) }} ha</td>
-              <td>
+              <td class="number" data-label="Sectores">{{ row.unitCount }}</td>
+              <td class="number" data-label="Superficie">{{ hectares(row.areaHa) }} ha</td>
+              <td data-label="Campaña">
                 {{
                   row.lastSeason
                     ? seasonName(row.lastSeason.start_date, row.lastSeason.end_date)
@@ -140,20 +169,21 @@ watch(() => route.name, load, { immediate: true })
                 <button
                   v-if="!row.is_main"
                   type="button"
-                  class="text-button"
+                  class="btn"
                   :disabled="markingId !== null"
                   @click="markAsMain(row)"
                 >
                   {{ markingId === row.id ? 'Guardando…' : 'Marcar como principal' }}
+                  <span class="visually-hidden"> {{ row.name }}</span>
                 </button>
               </td>
             </tr>
           </tbody>
         </table>
-      </div>
+      </section>
     </template>
     <div v-else class="empty panel">
-      <p>Para empezar, crear un escenario y después cargar sus sectores y campañas.</p>
+      <p>Para empezar, crear un escenario.</p>
       <button type="button" class="btn btn-primary" @click="creating = true">
         Nuevo escenario
       </button>
@@ -165,60 +195,32 @@ watch(() => route.name, load, { immediate: true })
         </template>
       </ScenarioForm>
     </AppModal>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-.farm-page {
-  max-width: 1100px;
-}
-
-h1 {
-  font-size: 1.6rem;
-  letter-spacing: -0.025em;
-  margin-bottom: 20px;
-}
-
-.section-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.name-cell {
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 10px;
+  align-items: center;
+  gap: 8px 12px;
 }
 
-h2 {
-  margin: 0;
-  font-size: 0.95rem;
+.name-cell a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
 }
 
-.action-error {
-  margin-bottom: 10px;
-}
-
-.main-badge {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  font-size: 0.75rem;
-  font-weight: 400;
+.main-tag {
+  background: var(--color-brand-soft);
+  color: var(--color-brand-text);
 }
 
 .row-actions {
   text-align: right;
   white-space: nowrap;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 
 .empty {
@@ -227,7 +229,16 @@ h2 {
   gap: 12px;
 }
 
-.empty p {
-  margin: 0;
+@media (min-width: 768px) {
+  .scenarios-panel {
+    padding: 8px 24px;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-surface);
+  }
+
+  .name-cell a {
+    font-weight: 600;
+  }
 }
 </style>
