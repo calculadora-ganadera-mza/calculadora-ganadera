@@ -32,7 +32,10 @@ describe('Inicio', () => {
   it('muestra la carga de cada sector del escenario principal y qué le falta a cada uno', async () => {
     const { wrapper } = await openAt('/')
 
-    expect(wrapper.get('.subtitle').text()).toBe('La Aguada, campaña 2026/27')
+    expect(wrapper.findAll('.subtitle span').map((span) => span.text())).toEqual([
+      'La Aguada',
+      'Campaña 2026/27',
+    ])
     expect(calculateCarryingCapacity).toHaveBeenCalledTimes(1)
     expect(calculateCarryingCapacity).toHaveBeenCalledWith(1, { ...HERD, rainfall_mm: 312 })
     const rows = wrapper.findAll('tbody tr')

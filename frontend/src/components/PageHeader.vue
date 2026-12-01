@@ -1,14 +1,18 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
 // Encabezado de cada pantalla: en el celular es la banda roja de arriba, con la
 // flecha para volver; en la computadora, el título con sus acciones al costado.
-defineProps<{
+// subtitle: uno o varios datos; cada uno va en su propio span, separados por
+// espacio y no con comas
+const props = defineProps<{
   title: string
-  subtitle?: string
+  subtitle?: string | string[]
   back?: RouteLocationRaw
   backLabel?: string
 }>()
+const subtitleParts = computed(() => [props.subtitle ?? []].flat().filter((part) => part !== ''))
 </script>
 
 <template>
@@ -30,8 +34,10 @@ defineProps<{
         <h1>{{ title }}</h1>
         <slot name="title-extra" />
       </div>
-      <p v-if="subtitle || $slots.subtitle" class="subtitle">
-        <slot name="subtitle">{{ subtitle }}</slot>
+      <p v-if="subtitleParts.length || $slots.subtitle" class="subtitle">
+        <slot name="subtitle">
+          <span v-for="part in subtitleParts" :key="part">{{ part }}</span>
+        </slot>
       </p>
     </div>
     <div v-if="$slots.actions" class="actions">
@@ -89,6 +95,10 @@ h1 {
 }
 
 .subtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.6em;
   color: var(--color-on-brand-muted);
   font-size: 0.95rem;
 }
@@ -135,6 +145,12 @@ h1 {
 
   .page-header.with-back {
     padding-left: 0;
+  }
+
+  /* Con base de 20rem: si el título y los botones no entran juntos, los
+     botones bajan a la línea siguiente en vez de aplastar el título */
+  .titles {
+    flex: 1 1 20rem;
   }
 
   .back {

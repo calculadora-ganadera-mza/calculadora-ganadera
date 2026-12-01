@@ -14,6 +14,11 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'icon.svg'],
+      workbox: {
+        // Las fuentes también se guardan para usar la app sin conexión. Esta lista
+        // reemplaza la de defecto, por eso repite js, css y html
+        globPatterns: ['**/*.{js,css,html,woff2}'],
+      },
       manifest: {
         name: 'Calculadora ganadera',
         short_name: 'Calc. ganadera',

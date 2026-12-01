@@ -94,6 +94,16 @@ describe('Dibujar sector', () => {
     expect(wrapper.getComponent({ name: 'UnitsMap' }).props('draft')).toBeNull()
   })
 
+  it('propone un nombre que no tenga otro sector', async () => {
+    vi.mocked(listProductionUnits).mockResolvedValue([NORTH, { ...SOUTH, name: 'Sector 3' }])
+    const { wrapper } = await openAt('/farm/7/sectors/new')
+    wrapper.getComponent({ name: 'UnitsMap' }).vm.$emit('draw', polygon)
+    await flushPromises()
+
+    expect(wrapper.get<HTMLInputElement>('#unit-name').element.value).toBe('Sector 4')
+    expect(wrapper.get('[role="status"]').text()).toContain('El contorno quedó cerrado.')
+  })
+
   it('pide el nombre antes de guardar', async () => {
     const { wrapper } = await openAt('/farm/7/sectors/new')
     wrapper.getComponent({ name: 'UnitsMap' }).vm.$emit('draw', polygon)

@@ -299,9 +299,10 @@ function calculate() {
   font-weight: 700;
 }
 
+/* Dos columnas solo si cada una tiene al menos 10rem; si no, una debajo de la otra */
 .field-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: 12px;
 }
 

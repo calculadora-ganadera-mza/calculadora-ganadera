@@ -46,7 +46,7 @@ beforeEach(() => {
 })
 
 function rows(wrapper: Awaited<ReturnType<typeof openAt>>['wrapper']) {
-  return wrapper.findAll('tbody tr').map((row) => row.findAll('td').map((cell) => cell.text()))
+  return wrapper.findAll('tbody tr').map((row) => row.findAll('th, td').map((cell) => cell.text()))
 }
 
 describe('Seguimiento', () => {
@@ -54,7 +54,10 @@ describe('Seguimiento', () => {
     const { wrapper } = await openAt('/tracking')
 
     expect(listProductionUnits).toHaveBeenCalledWith(7)
-    expect(wrapper.get('.subtitle').text()).toBe('La Aguada, escenario principal')
+    expect(wrapper.findAll('.subtitle span').map((span) => span.text())).toEqual([
+      'La Aguada',
+      'Escenario principal',
+    ])
     expect(getUnitHistory).toHaveBeenCalledWith(1)
     expect(wrapper.getComponent({ name: 'HistoryCharts' }).props()).toEqual({
       entries: HISTORY,

@@ -21,7 +21,8 @@ ChartJS.register(BarElement, CategoryScale, Legend, LinearScale, LineElement, Po
 const props = defineProps<{ entries: HistoryEntry[]; labels: string[] }>()
 
 // Un color fijo por categoría, según su id: no cambia al pasar de un sector a otro
-const PALETTE = ['#a1362f', '#c9b79c', '#d9bfb5', '#6f321d', '#8c877b', '#e3c9a1']
+// Vaca en el rojo de la marca; Toro, Vaquillona, Ternero y Novillo bien distintos entre sí
+const PALETTE = ['#a1362f', '#3b82c4', '#b8801a', '#2f8f6a', '#b0559a']
 const WEANING_COLOR = '#2e5b29'
 const REPLACEMENT_COLOR = '#1e5aa0'
 const RAIN_COLOR = '#1e5aa0'

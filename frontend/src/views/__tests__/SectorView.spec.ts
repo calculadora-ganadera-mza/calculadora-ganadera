@@ -177,6 +177,23 @@ describe('Pantalla del sector', () => {
     expect(rows[0]!.get('a').attributes('href')).toBe('/farm/7/sectors/1/water-points/10')
   })
 
+  it('cada acción es un solo botón, en el celular y en la computadora', async () => {
+    const { wrapper } = await openAt('/farm/7/sectors/1')
+    const count = (text: string) =>
+      wrapper.findAll('a, button').filter((item) => item.text() === text).length
+
+    for (const text of [
+      'Editar nombre',
+      'Editar contorno',
+      'Eliminar sector',
+      'Calcular receptividad',
+      'Ubicar aguada',
+      'Resumen',
+    ]) {
+      expect([text, count(text)]).toEqual([text, 1])
+    }
+  })
+
   it('cambia el nombre desde la ventana sin tocar el contorno', async () => {
     vi.mocked(updateProductionUnit).mockResolvedValue({ ...NORTH, name: 'Potrero Este' })
     const { wrapper } = await openAt('/farm/7/sectors/1')

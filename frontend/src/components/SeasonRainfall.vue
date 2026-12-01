@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { RouterLink, useRouter, type RouteLocationRaw } from 'vue-router'
 import { ApiError } from '@/api/errors'
 import { updateSeasonRainfall } from '@/api/seasons'
 import type { Season } from '@/api/scenarios'
+import { upToOneDecimal } from '@/utils/format'
 
 const props = defineProps<{
   seasonId: number
@@ -22,6 +23,28 @@ const router = useRouter()
 // Celular: con la lluvia ya cargada se muestra solo el valor, y el campo
 // aparece al tocar «Editar»
 const editing = ref(false)
+const input = ref<HTMLInputElement>()
+const editButton = ref<HTMLButtonElement>()
+
+// Al abrir el campo, el foco va a él; al cerrarlo, vuelve a «Editar»
+async function startEditing() {
+  editing.value = true
+  saved.value = false
+  await nextTick()
+  input.value?.focus()
+}
+
+async function stopEditing() {
+  editing.value = false
+  await nextTick()
+  editButton.value?.focus()
+}
+
+function cancel() {
+  rainfall.value = props.rainfallMm ?? ''
+  error.value = ''
+  void stopEditing()
+}
 
 async function save() {
   saved.value = false
@@ -47,7 +70,7 @@ async function save() {
       return
     }
     saved.value = true
-    editing.value = false
+    if (editing.value) await stopEditing()
   } catch (err) {
     error.value =
       err instanceof ApiError ? err.message : 'No se pudo guardar la lluvia. Volver a intentar.'
@@ -62,9 +85,11 @@ async function save() {
     <div v-if="rainfallMm !== null && !calculator && !editing" class="summary mobile-only">
       <p>
         <span class="hint">Lluvia de la campaña anterior</span>
-        <strong>{{ rainfallMm }} mm</strong>
+        <strong>{{ upToOneDecimal.format(rainfallMm) }} mm</strong>
       </p>
-      <button type="button" class="text-button" @click="editing = true">Editar</button>
+      <button ref="editButton" type="button" class="text-button" @click="startEditing">
+        Editar
+      </button>
     </div>
     <form
       class="rainfall"
@@ -85,6 +110,7 @@ async function save() {
       <div class="row">
         <input
           :id="`rainfall-${seasonId}`"
+          ref="input"
           v-model.number="rainfall"
           type="number"
           min="0"
@@ -95,6 +121,7 @@ async function save() {
         <button v-if="!calculator" class="btn" type="submit" :disabled="saving">
           {{ saving ? 'Guardando…' : 'Guardar' }}
         </button>
+        <button v-if="editing" class="text-button" type="button" @click="cancel">Cancelar</button>
       </div>
       <div v-if="calculator" class="actions">
         <button class="btn btn-primary" type="submit" :disabled="saving">
@@ -151,7 +178,13 @@ label {
 
 .row {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.row .text-button {
+  min-height: 44px;
 }
 
 input {

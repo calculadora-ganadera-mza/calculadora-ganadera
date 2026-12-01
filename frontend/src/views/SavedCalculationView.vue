@@ -14,6 +14,7 @@ import CarryingCapacityResults from '@/components/CarryingCapacityResults.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { oneDecimal, upToOneDecimal } from '@/utils/format'
 import { seasonName } from '@/utils/season'
+import { formatDateTime } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()
@@ -26,10 +27,6 @@ const confirmingDelete = ref(false)
 const deleting = ref(false)
 const deleteError = ref('')
 
-const dateTimeFormat = new Intl.DateTimeFormat('es-AR', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-})
 const parameterFormat = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 4 })
 
 const kindLabel = computed(() =>
@@ -37,7 +34,7 @@ const kindLabel = computed(() =>
 )
 
 const savedAtLabel = computed(() =>
-  calculation.value ? dateTimeFormat.format(new Date(calculation.value.created_at)) : '',
+  calculation.value ? formatDateTime(calculation.value.created_at) : '',
 )
 
 const parameterRows = computed(() => {
@@ -126,15 +123,15 @@ watch(
       title="Receptividad"
       :subtitle="
         calculation
-          ? `${calculation.production_unit_name}, campaña ${seasonName(calculation.season_start_date, calculation.season_end_date)}`
-          : 'Cálculo guardado'
+          ? [
+              calculation.production_unit_name,
+              `Campaña ${seasonName(calculation.season_start_date, calculation.season_end_date)}`,
+            ]
+          : ['Cálculo guardado']
       "
       back="/calculators"
       back-label="Volver a Calculadoras"
     >
-      <template v-if="calculation" #title-extra>
-        <span class="tag kind-tag desktop-only">{{ kindLabel }}</span>
-      </template>
       <template v-if="calculation" #actions>
         <button class="btn danger-button" type="button" :disabled="deleting" @click="askDelete">
           Borrar<span class="desktop-only">&nbsp;cálculo</span>
@@ -185,7 +182,7 @@ watch(
             <summary>Valores con los que se calculó</summary>
             <div class="reference-body">
               <div class="table-wrap">
-                <table class="data-table">
+                <table class="data-table stack-table">
                   <caption>
                     Categorías animales
                   </caption>
@@ -202,12 +199,14 @@ watch(
                       v-for="category in calculation.reference_values.animal_categories"
                       :key="category.id"
                     >
-                      <td>{{ category.name }}</td>
-                      <td class="number">{{ oneDecimal.format(category.cow_equivalent) }}</td>
-                      <td class="number">
+                      <td class="row-title">{{ category.name }}</td>
+                      <td class="number" data-label="EV">
+                        {{ oneDecimal.format(category.cow_equivalent) }}
+                      </td>
+                      <td class="number" data-label="Agua verano (L/día)">
                         {{ upToOneDecimal.format(category.summer_water_l_day) }}
                       </td>
-                      <td class="number">
+                      <td class="number" data-label="Agua invierno (L/día)">
                         {{ upToOneDecimal.format(category.winter_water_l_day) }}
                       </td>
                     </tr>
@@ -218,7 +217,7 @@ watch(
                 <p v-if="parametersError" class="hint" role="status">
                   No se pudieron cargar las descripciones de los parámetros.
                 </p>
-                <table class="data-table">
+                <table class="data-table stack-table">
                   <caption>
                     Parámetros
                   </caption>
@@ -230,8 +229,8 @@ watch(
                   </thead>
                   <tbody>
                     <tr v-for="row in parameterRows" :key="row.key">
-                      <td>{{ row.description }}</td>
-                      <td class="number">{{ row.formatted }}</td>
+                      <td class="row-title">{{ row.description }}</td>
+                      <td class="number" data-label="Valor">{{ row.formatted }}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -271,11 +270,6 @@ watch(
   display: flex;
   gap: 8px;
   color: var(--color-text-muted);
-}
-
-.kind-tag {
-  background: var(--color-brand-soft);
-  color: var(--color-brand-text);
 }
 
 .context-list {

@@ -236,18 +236,12 @@ onMounted(load)
       title="Receptividad"
       :subtitle="
         unit && season
-          ? `${unit.name}, campaña ${seasonName(season.start_date, season.end_date)}`
-          : undefined
+          ? [unit.name, `Campaña ${seasonName(season.start_date, season.end_date)}`]
+          : []
       "
       back="/calculators/carrying-capacity"
       back-label="Volver a Calcular"
-    >
-      <template v-if="result && !simulation" #actions>
-        <button class="btn simulate-button desktop-only" type="button" @click="startSimulation">
-          Simular otros valores
-        </button>
-      </template>
-    </PageHeader>
+    />
     <nav class="breadcrumb desktop-only" aria-label="Ubicación">
       <RouterLink to="/calculators">Calculadoras</RouterLink>
       <span aria-hidden="true">›</span>
@@ -256,12 +250,22 @@ onMounted(load)
         <span aria-hidden="true">›</span>
         <RouterLink
           :to="{
+            name: 'scenario',
+            params: { scenarioId: scenario.id },
+            query: { season: season.id },
+          }"
+        >
+          {{ scenario.name }}
+        </RouterLink>
+        <span aria-hidden="true">›</span>
+        <RouterLink
+          :to="{
             name: 'sector',
             params: { scenarioId: scenario.id, unitId: unit.id },
             query: { season: season.id },
           }"
         >
-          {{ scenario.name }}, {{ unit.name }}
+          {{ unit.name }}
         </RouterLink>
       </template>
     </nav>
@@ -343,10 +347,16 @@ onMounted(load)
           </fieldset>
         </HerdDataForm>
       </section>
-      <div class="save-bar">
+      <div class="save-bar" :class="{ 'in-simulation': simulation }">
         <div class="save-actions">
-          <button v-if="!simulation" class="btn mobile-only" type="button" @click="startSimulation">
-            Simular
+          <button
+            v-if="!simulation"
+            class="btn simulate-button"
+            type="button"
+            @click="startSimulation"
+          >
+            <span class="mobile-only">Simular</span>
+            <span class="desktop-only">Simular otros valores</span>
           </button>
           <button
             class="btn btn-primary"
@@ -367,7 +377,11 @@ onMounted(load)
             :disabled="savingKind !== null || !canSave || alreadySaved"
             @click="saveCalculation('simulation')"
           >
-            {{ savingKind === 'simulation' ? 'Guardando…' : 'Guardar como simulación' }}
+            <template v-if="savingKind === 'simulation'">Guardando…</template>
+            <template v-else>
+              <span class="desktop-only">Guardar como simulación</span>
+              <span class="mobile-only">Guardar simulación</span>
+            </template>
           </button>
         </div>
         <p v-if="!canSave" class="hint save-hint">
@@ -491,14 +505,23 @@ onMounted(load)
   background: var(--color-background);
 }
 
+.save-bar.in-simulation {
+  position: static;
+  order: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 .save-actions {
   display: flex;
-  flex-wrap: wrap;
   gap: 10px;
 }
 
 .save-actions .btn {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .saved-notice {
@@ -514,6 +537,10 @@ onMounted(load)
     padding: 0;
     border: 0;
     background: none;
+  }
+
+  .save-actions {
+    flex-wrap: wrap;
   }
 
   .save-actions .btn {

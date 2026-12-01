@@ -69,8 +69,8 @@ const totalArea = computed(() => units.value.reduce((sum, unit) => sum + unit.ar
 
 const subtitle = computed(() =>
   scenario.value && season.value
-    ? `${scenario.value.name}, campaña ${seasonName(season.value.start_date, season.value.end_date)}`
-    : undefined,
+    ? [scenario.value.name, `Campaña ${seasonName(season.value.start_date, season.value.end_date)}`]
+    : [],
 )
 
 const STEPS = [
@@ -218,8 +218,8 @@ onMounted(load)
                   </span>
                   <span class="tag" :class="row.result.load_thermometer.status">
                     {{ LOAD_LABELS[row.result.load_thermometer.status] }}
-                    <span class="desktop-inline">, {{ loadPercent(row.result) }} %</span>
                   </span>
+                  <span class="desktop-inline percent">{{ loadPercent(row.result) }} %</span>
                 </template>
                 <span v-else-if="row.gap" class="gap desktop-cell">
                   <span class="hint">{{ GAP_LABELS[row.gap].missing }}</span>
@@ -427,10 +427,6 @@ onMounted(load)
   color: var(--color-text-muted);
 }
 
-.tag .desktop-inline {
-  margin-left: -6px;
-}
-
 .tag.above {
   background: var(--color-warning-soft);
   color: var(--color-warning);
@@ -458,6 +454,7 @@ onMounted(load)
 
 .farm-data dd {
   margin: 0;
+  white-space: nowrap;
   font-size: 1.2rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;

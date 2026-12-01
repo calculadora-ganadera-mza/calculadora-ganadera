@@ -115,22 +115,8 @@ onMounted(load)
   <div class="page">
     <PageHeader
       title="Seguimiento"
-      :subtitle="
-        scenario ? `${scenario.name}${scenario.is_main ? ', escenario principal' : ''}` : undefined
-      "
-    >
-      <template v-if="scenario && selected" #actions>
-        <button type="button" class="btn desktop-only" @click="addingSeason = true">
-          Cargar una campaña anterior
-        </button>
-        <div class="field desktop-only">
-          <label for="unit-select">Sector</label>
-          <select id="unit-select" v-model="selectedId">
-            <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
-          </select>
-        </div>
-      </template>
-    </PageHeader>
+      :subtitle="scenario ? [scenario.name, scenario.is_main ? 'Escenario principal' : ''] : []"
+    />
 
     <p v-if="loading" class="hint" role="status">Cargando…</p>
     <div v-else-if="error" class="panel" role="alert">
@@ -148,11 +134,27 @@ onMounted(load)
       .
     </p>
     <template v-else>
-      <div class="field mobile-only">
-        <label for="unit-select-mobile">Sector</label>
-        <select id="unit-select-mobile" v-model="selectedId">
-          <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
-        </select>
+      <!-- Un solo selector de sector y un solo botón para cargar una campaña,
+           en el celular y en la computadora -->
+      <div class="toolbar">
+        <div class="field">
+          <label for="unit-select">Sector</label>
+          <select id="unit-select" v-model="selectedId">
+            <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unit.name }}</option>
+          </select>
+        </div>
+        <button type="button" class="btn" @click="addingSeason = true">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path
+              d="M12 5v14M5 12h14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+            />
+          </svg>
+          Cargar una campaña anterior
+        </button>
       </div>
       <div class="segmented mobile-only" role="group" aria-label="Qué ver">
         <button type="button" :aria-pressed="view === 'compare'" @click="view = 'compare'">
@@ -235,7 +237,7 @@ onMounted(load)
           <section class="panel table-panel" aria-labelledby="table-title">
             <h2 id="table-title">Datos por campaña</h2>
             <div class="table-wrap">
-              <table class="data-table">
+              <table class="data-table history-table">
                 <thead>
                   <tr>
                     <th scope="col">Campaña</th>
@@ -254,7 +256,7 @@ onMounted(load)
                 </thead>
                 <tbody>
                   <tr v-for="(entry, index) in entries" :key="entry.season_id">
-                    <td>
+                    <th scope="row">
                       <RouterLink
                         :to="{
                           name: 'sector',
@@ -264,13 +266,22 @@ onMounted(load)
                       >
                         {{ labels[index] }}
                       </RouterLink>
-                    </td>
-                    <td v-for="category in categories" :key="category.id" class="number">
+                    </th>
+                    <td
+                      v-for="category in categories"
+                      :key="category.id"
+                      class="number"
+                      :data-label="category.name"
+                    >
                       {{ cell(headCount(entry, category.id)) }}
                     </td>
-                    <td class="number">{{ cell(percent(entry.weaning_rate), ' %') }}</td>
-                    <td class="number">{{ cell(percent(entry.replacement_rate), ' %') }}</td>
-                    <td class="number">{{ cell(entry.rainfall_mm, ' mm') }}</td>
+                    <td class="number" data-label="Destete">
+                      {{ cell(percent(entry.weaning_rate), ' %') }}
+                    </td>
+                    <td class="number" data-label="Reposición">
+                      {{ cell(percent(entry.replacement_rate), ' %') }}
+                    </td>
+                    <td class="number" data-label="Lluvia">{{ cell(entry.rainfall_mm, ' mm') }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -278,19 +289,6 @@ onMounted(load)
           </section>
         </div>
       </template>
-
-      <button type="button" class="btn mobile-only" @click="addingSeason = true">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-          <path
-            d="M12 5v14M5 12h14"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-          />
-        </svg>
-        Cargar una campaña anterior
-      </button>
 
       <AppModal
         v-if="addingSeason"
@@ -313,6 +311,31 @@ onMounted(load)
 </template>
 
 <style scoped>
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.toolbar .field {
+  flex: 1 1 14rem;
+}
+
+.toolbar .btn {
+  flex: 1 1 auto;
+}
+
+@media (min-width: 768px) {
+  .toolbar .field {
+    flex: 0 1 18rem;
+  }
+
+  .toolbar .btn {
+    flex: none;
+  }
+}
+
 .created {
   padding: 12px 16px;
   border-radius: 12px;
@@ -377,6 +400,70 @@ onMounted(load)
 
 .table-panel h2 {
   font-size: 1.2rem;
+}
+
+.history-table td {
+  white-space: nowrap;
+}
+
+/* Hasta 1099 px la tabla no entra: cada campaña pasa a ser una tarjeta con una
+   fila por dato, como la comparación */
+@media (max-width: 1099px) {
+  .table-panel {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .table-wrap {
+    overflow: visible;
+  }
+
+  .history-table,
+  .history-table tbody {
+    display: grid;
+    gap: 16px;
+    background: none;
+  }
+
+  .history-table thead {
+    display: none;
+  }
+
+  .history-table tr {
+    display: grid;
+    padding: 8px 20px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-surface);
+  }
+
+  .history-table th[scope='row'] {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-text);
+    font-size: 1.1rem;
+  }
+
+  .history-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    align-items: center;
+    padding: 8px 0;
+    font-weight: 700;
+  }
+
+  .history-table td::before {
+    content: attr(data-label);
+    color: var(--color-text-muted);
+    font-weight: 400;
+  }
+
+  .history-table tr td:last-child {
+    border-bottom: 0;
+  }
 }
 
 @media (max-width: 767px) {

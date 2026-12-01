@@ -165,16 +165,17 @@ function isActive(to: string): boolean {
   gap: 4px;
   min-height: var(--nav-height);
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 500;
   text-decoration: none;
 }
 
+/* El destino activo se marca con el fondo, la raya de arriba y el color; sin
+   negrita, para que «Seguimiento» entre en su lugar */
 .nav-link.active {
   background: var(--color-brand-soft);
   box-shadow: inset 0 3px 0 var(--color-brand);
   color: var(--color-brand-text);
-  font-weight: 700;
 }
 
 /* Computadora: menú lateral rojo, con la cuenta abajo */
@@ -241,6 +242,7 @@ function isActive(to: string): boolean {
     background: var(--color-surface);
     box-shadow: none;
     color: var(--color-brand-text);
+    font-weight: 700;
   }
 
   .account {

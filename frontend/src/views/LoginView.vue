@@ -87,14 +87,19 @@ async function submit() {
       </p>
       <div v-if="creating" class="field">
         <label for="login-name">Nombre y apellido</label>
-        <input
-          id="login-name"
-          v-model="name"
-          autocomplete="name"
-          required
-          minlength="2"
-          maxlength="50"
-        />
+        <div class="input-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />
+          </svg>
+          <input
+            id="login-name"
+            v-model="name"
+            autocomplete="name"
+            required
+            minlength="2"
+            maxlength="50"
+          />
+        </div>
       </div>
       <div class="field">
         <label for="login-email">Correo electrónico</label>
@@ -178,44 +183,6 @@ h1 {
   min-height: 32px;
   font-size: 0.95rem;
   font-weight: 600;
-}
-
-/* Campo con ícono adelante: el borde es del contenedor */
-.input-icon {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 0 14px;
-  border: 1.5px solid var(--color-field-border);
-  border-radius: 12px;
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-}
-
-.input-icon:focus-within {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 1px;
-}
-
-.input-icon svg {
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.field .input-icon input {
-  flex: 1;
-  min-width: 0;
-  min-height: 48px;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  font-size: 1.05rem;
 }
 
 .show-password {

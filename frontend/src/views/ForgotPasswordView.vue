@@ -78,17 +78,23 @@ async function submitReset() {
     <p v-if="!codeSent" class="hint">Llega un código de 6 dígitos al correo de la cuenta.</p>
 
     <form v-if="!codeSent" class="auth-form" @submit.prevent="sendCode">
-      <label class="field"
-        ><span>Correo electrónico</span
-        ><input
-          ref="emailInput"
-          v-model.trim="email"
-          type="email"
-          autocomplete="email"
-          required
-          minlength="5"
-          maxlength="100"
-      /></label>
+      <label class="field">
+        <span>Correo electrónico</span>
+        <span class="input-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 6h16v12H4zM4 7l8 6 8-6" />
+          </svg>
+          <input
+            ref="emailInput"
+            v-model.trim="email"
+            type="email"
+            autocomplete="email"
+            required
+            minlength="5"
+            maxlength="100"
+          />
+        </span>
+      </label>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <button class="btn btn-primary" :disabled="pending !== null" type="submit">
         {{ pending === 'send' ? 'Enviando…' : 'Enviar código' }}
@@ -101,37 +107,55 @@ async function submitReset() {
 
     <form v-else class="auth-form" @submit.prevent="submitReset">
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
-      <label class="field"
-        ><span>Correo electrónico</span
-        ><input
-          ref="emailInput"
-          v-model.trim="email"
-          type="email"
-          autocomplete="username"
-          required
-          minlength="5"
-          maxlength="100"
-      /></label>
-      <label class="field"
-        ><span>Código de 6 dígitos</span
-        ><input
-          v-model.trim="code"
-          type="text"
-          inputmode="numeric"
-          autocomplete="one-time-code"
-          maxlength="6"
-          required
-      /></label>
-      <label class="field"
-        ><span>Contraseña nueva</span
-        ><input
-          v-model="password"
-          type="password"
-          autocomplete="new-password"
-          required
-          minlength="8"
-          maxlength="100"
-      /></label>
+      <label class="field">
+        <span>Correo electrónico</span>
+        <span class="input-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 6h16v12H4zM4 7l8 6 8-6" />
+          </svg>
+          <input
+            ref="emailInput"
+            v-model.trim="email"
+            type="email"
+            autocomplete="username"
+            required
+            minlength="5"
+            maxlength="100"
+          />
+        </span>
+      </label>
+      <label class="field">
+        <span>Código de 6 dígitos</span>
+        <span class="input-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M5 9h14M5 15h14M10 4l-2 16M16 4l-2 16" />
+          </svg>
+          <input
+            v-model.trim="code"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            required
+          />
+        </span>
+      </label>
+      <label class="field">
+        <span>Contraseña nueva</span>
+        <span class="input-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" />
+          </svg>
+          <input
+            v-model="password"
+            type="password"
+            autocomplete="new-password"
+            required
+            minlength="8"
+            maxlength="100"
+          />
+        </span>
+      </label>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <button class="btn btn-primary" :disabled="pending !== null" type="submit">
         {{ pending === 'reset' ? 'Guardando…' : 'Cambiar contraseña' }}

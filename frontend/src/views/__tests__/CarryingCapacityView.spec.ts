@@ -275,8 +275,9 @@ describe('Elegir qué calcular', () => {
     resolveCalculation(resultResponse(15.1))
     await flushPromises()
 
-    const simulateButton = wrapper.get('header .simulate-button')
-    expect(simulateButton.text()).toBe('Simular otros valores')
+    // Un solo botón: en el celular dice «Simular» y en la computadora el texto completo
+    const simulateButton = wrapper.get('.simulate-button')
+    expect(simulateButton.get('.desktop-only').text()).toBe('Simular otros valores')
     await simulateButton.trigger('click')
     await flushPromises()
 
@@ -348,7 +349,7 @@ describe('Elegir qué calcular', () => {
     expect(wrapper.get('.water-need').text()).toContain('1.400')
     expect(fetchMock).toHaveBeenCalledTimes(2)
 
-    await wrapper.get('header .simulate-button').trigger('click')
+    await wrapper.get('.simulate-button').trigger('click')
     await flushPromises()
     expect(wrapper.get<HTMLInputElement>('#qty-simulation-1').element.value).toBe('20')
     expect(wrapper.get<HTMLInputElement>('.simulation-inputs input').element.value).toBe('300')

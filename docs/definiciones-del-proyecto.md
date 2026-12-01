@@ -214,7 +214,7 @@ La aplicación tiene cinco secciones.
 | Seguimiento | Evolución campaña a campaña y comparación entre unidades. |
 | Administración | Tablas de referencia y parámetros. Solo para administradores. |
 
-En el celular la navegación va en una barra inferior de cinco destinos: Inicio, Mi campo, Calculadoras, Seguimiento y Cuenta. Administración y cerrar sesión quedan dentro de Cuenta. En la computadora va en un menú lateral, con la cuenta y cerrar sesión a la vista.
+En el celular la navegación va en una barra inferior de cinco destinos: Inicio, Mi campo, Calcular, Seguimiento y Cuenta. Administración y cerrar sesión quedan dentro de Cuenta. En la computadora va en un menú lateral, con la cuenta y cerrar sesión a la vista.
 
 ## 13. Tecnologías
 

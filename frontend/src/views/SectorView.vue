@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import ActionsMenu from '@/components/ActionsMenu.vue'
 import AppModal from '@/components/AppModal.vue'
 import FarmBreadcrumb from '@/components/FarmBreadcrumb.vue'
 import HerdForm from '@/components/HerdForm.vue'
@@ -17,6 +18,7 @@ import { listSeasons, type Season } from '@/api/scenarios'
 import type { WaterPoint } from '@/api/waterPoints'
 import { hectares, keepSeason, routeId } from '@/utils/farm'
 import { pickSeason, seasonName } from '@/utils/season'
+import { useWideScreen } from '@/composables/useWideScreen'
 
 const route = useRoute()
 const router = useRouter()
@@ -32,8 +34,11 @@ const saving = ref(false)
 const mapRef = ref<InstanceType<typeof UnitsMap>>()
 // Parte del sector que se ve. En la computadora las aguadas van con el resumen.
 const tab = ref<'summary' | 'water' | 'herd'>('summary')
-// Celular: ventana con las opciones del sector
-const showingOptions = ref(false)
+const wide = useWideScreen()
+// En la computadora no hay pestaña Aguadas: si quedó elegida, se marca Resumen
+const summarySelected = computed(
+  () => tab.value === 'summary' || (wide.value && tab.value === 'water'),
+)
 let loadVersion = 0
 
 const unitId = computed(() => routeId(route.params.unitId))
@@ -106,16 +111,6 @@ const renaming = ref(false)
 const newName = ref('')
 const renameError = ref('')
 
-function removeFromOptions() {
-  showingOptions.value = false
-  void removeUnit()
-}
-
-function openRenameFromOptions() {
-  showingOptions.value = false
-  openRename()
-}
-
 function openRename() {
   newName.value = unit.value?.name ?? ''
   renameError.value = ''
@@ -148,7 +143,6 @@ const editingShape = ref(false)
 const reshaped = ref<PolygonGeoJSON | null>(null)
 
 function startShape() {
-  showingOptions.value = false
   tab.value = 'summary'
   reshaped.value = null
   actionError.value = ''
@@ -225,34 +219,31 @@ watch(
       :inert="editingShape || undefined"
     >
       <template v-if="season" #subtitle>
-        Campaña {{ seasonName(season.start_date, season.end_date)
-        }}<span v-if="season.is_current" class="desktop-only">&nbsp;(actual)</span
-        ><span class="desktop-only"
-          >.
-          <RouterLink
-            v-if="data"
-            :to="{
-              name: 'scenario',
-              params: { scenarioId: data.scenario.id },
-              query: keepSeason(route.query),
-            }"
-            >Cambiar de campaña</RouterLink
-          ></span
+        <span>
+          Campaña {{ seasonName(season.start_date, season.end_date) }}
+          <span v-if="season.is_current" class="desktop-only">(actual)</span>
+        </span>
+        <RouterLink
+          v-if="data"
+          :to="{
+            name: 'scenario',
+            params: { scenarioId: data.scenario.id },
+            query: keepSeason(route.query),
+          }"
+          >Cambiar de campaña</RouterLink
         >
       </template>
-      <template v-if="unit" #title-extra>
-        <button type="button" class="text-button desktop-only title-button" @click="openRename">
-          Editar nombre
-        </button>
-      </template>
       <template v-if="data && unit" #actions>
-        <button type="button" class="btn mobile-only" @click="showingOptions = true">
-          Opciones
-        </button>
-        <button type="button" class="btn desktop-only" @click="startShape">Editar contorno</button>
+        <ActionsMenu>
+          <button type="button" class="btn" @click="openRename">Editar nombre</button>
+          <button type="button" class="btn" @click="startShape">Editar contorno</button>
+          <button type="button" class="btn btn-danger" @click="removeUnit">Eliminar sector</button>
+        </ActionsMenu>
+        <!-- En el celular queda fijo abajo, arriba de la barra -->
         <RouterLink
           v-if="season"
-          class="btn btn-primary desktop-only"
+          class="btn btn-primary calculate-action"
+          :class="{ 'off-mobile': tab === 'herd' }"
           :to="{
             name: 'carrying-capacity',
             query: { scenario: data.scenario.id, unit: unit.id, season: season.id },
@@ -285,6 +276,8 @@ watch(
       <button type="button" class="btn" @click="load()">Reintentar</button>
     </div>
     <template v-else-if="data && unit">
+      <!-- Celular: Resumen, Aguadas y Rodeo. Computadora: las aguadas van en
+           el resumen y su pestaña no se muestra -->
       <div
         class="tabs"
         role="tablist"
@@ -293,271 +286,196 @@ watch(
         :inert="editingShape || undefined"
       >
         <button
+          id="sector-tab-summary"
           type="button"
           role="tab"
-          :aria-selected="tab !== 'herd'"
-          class="desktop-tab"
+          :aria-selected="summarySelected"
+          aria-controls="sector-summary"
           @click="tab = 'summary'"
         >
           Resumen
         </button>
         <button
+          id="sector-tab-water"
           type="button"
           role="tab"
-          :aria-selected="tab === 'summary'"
-          class="mobile-tab"
-          @click="tab = 'summary'"
-        >
-          Resumen
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="tab === 'water'"
-          class="mobile-tab"
+          class="water-tab"
+          :aria-selected="tab === 'water' && !wide"
+          aria-controls="sector-water"
           @click="tab = 'water'"
         >
           Aguadas
         </button>
-        <button type="button" role="tab" :aria-selected="tab === 'herd'" @click="tab = 'herd'">
+        <button
+          id="sector-tab-herd"
+          type="button"
+          role="tab"
+          :aria-selected="tab === 'herd'"
+          aria-controls="sector-herd"
+          @click="tab = 'herd'"
+        >
           Rodeo
         </button>
       </div>
 
-      <dl
-        class="panel stats"
-        :class="{
-          'on-mobile': tab === 'summary',
-          'on-desktop': tab !== 'herd',
-          locked: editingShape,
-        }"
-        :inert="editingShape || undefined"
+      <div
+        id="sector-summary"
+        role="tabpanel"
+        aria-labelledby="sector-tab-summary"
+        class="summary-panel"
+        :class="{ 'on-mobile': tab !== 'herd', 'on-desktop': tab !== 'herd' }"
       >
-        <div>
-          <dt>Superficie total</dt>
-          <dd>{{ hectares(unit.area_ha) }} <span class="unit">ha</span></dd>
-        </div>
-        <div>
-          <dt>Superficie aprovechable</dt>
-          <dd>
-            {{ hectares(unit.usable_area_ha) }} <span class="unit">ha</span>
-            <span v-if="!withoutWater" class="unit mobile-only"
-              >, {{ usablePercent }} % del total</span
-            >
-          </dd>
-          <p v-if="withoutWater" class="hint">
-            Sin aguadas.
-            <RouterLink
-              :to="{
-                name: 'new-water-point',
-                params: { scenarioId: data.scenario.id, unitId: unit.id },
-                query: keepSeason(route.query),
-              }"
-            >
-              Ubicar aguada
-            </RouterLink>
-          </p>
-          <p v-else class="hint desktop-only">{{ usablePercent }} % del total</p>
-        </div>
-        <div>
-          <dt>Agua que reponen las aguadas</dt>
-          <dd>{{ refillTotal.toLocaleString('es-AR') }} <span class="unit">L por día</span></dd>
-          <p v-if="refillWarning" class="warning">{{ refillWarning }}</p>
-          <p v-else class="hint desktop-only">
-            {{ ownPoints.length === 1 ? '1 aguada' : `Entre ${ownPoints.length} aguadas` }}
-          </p>
-        </div>
-      </dl>
-
-      <div class="summary-grid" :class="{ 'on-desktop': tab !== 'herd' }">
-        <section
-          class="map-box panel"
-          :class="{ editing: editingShape, 'on-mobile': tab === 'summary' }"
-          aria-label="Mapa del sector"
-        >
-          <div v-if="editingShape" class="shape-bar">
-            <p>Arrastrar las esquinas. Tocar un borde agrega una esquina.</p>
-            <button type="button" class="btn btn-primary" :disabled="saving" @click="saveShape">
-              {{ saving ? 'Guardando…' : 'Guardar contorno' }}
-            </button>
-            <button type="button" class="btn" :disabled="saving" @click="cancelShape">
-              Cancelar
-            </button>
-          </div>
-          <UnitsMap
-            ref="mapRef"
-            :units="unitList"
-            :reference-units="neighbors"
-            :draft="null"
-            :editing-id="editingShape ? unit.id : null"
-            :water-points="ownPoints"
-            :shared-water-points="sharedPoints"
-            read-only
-            @reshape="reshaped = $event"
-          />
-          <ul
-            v-if="ownPoints.length || unit.usable_area_ha > 0 || neighbors.length"
-            class="map-legend"
-          >
-            <!-- Las compartidas se dibujan distinto: la leyenda muestra solo las propias -->
-            <li v-if="ownPoints.length"><i class="water-key"></i>Aguada</li>
-            <li v-if="unit.usable_area_ha > 0">
-              <i class="coverage-key"></i>Superficie aprovechable
-            </li>
-            <li v-if="neighbors.length"><i class="neighbor-key"></i>Sector vecino</li>
-          </ul>
-        </section>
-
-        <section
-          class="panel water"
-          :class="{ 'on-mobile': tab === 'water', locked: editingShape }"
+        <dl
+          class="panel stats"
+          :class="{ 'on-mobile': tab === 'summary', locked: editingShape }"
           :inert="editingShape || undefined"
-          aria-labelledby="water-heading"
         >
-          <div class="section-heading">
-            <h2 id="water-heading">Aguadas</h2>
-            <RouterLink
-              class="btn desktop-only"
-              :to="{
-                name: 'new-water-point',
-                params: { scenarioId: data.scenario.id, unitId: unit.id },
-                query: keepSeason(route.query),
-              }"
-            >
-              Ubicar aguada
-            </RouterLink>
+          <div>
+            <dt>Superficie total</dt>
+            <dd>{{ hectares(unit.area_ha) }} <span class="unit">ha</span></dd>
           </div>
-          <table v-if="ownPoints.length" class="data-table water-table">
-            <thead>
-              <tr>
-                <th scope="col">Aguada</th>
-                <th scope="col" class="number">Repone por día</th>
-                <th scope="col">Tipo</th>
-                <th scope="col"><span class="visually-hidden">Acciones</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="point in ownPoints" :key="point.id">
-                <td class="name">
-                  <RouterLink
-                    class="row-link"
-                    :to="{
-                      name: 'water-point',
-                      params: {
-                        scenarioId: data.scenario.id,
-                        unitId: unit.id,
-                        waterPointId: point.id,
-                      },
-                      query: keepSeason(route.query),
-                    }"
-                  >
-                    {{ point.name }}
-                  </RouterLink>
-                  <span class="hint mobile-only">
+          <div>
+            <dt>Superficie aprovechable</dt>
+            <dd>{{ hectares(unit.usable_area_ha) }} <span class="unit">ha</span></dd>
+            <p v-if="withoutWater" class="hint">
+              Sin aguadas.
+              <RouterLink
+                :to="{
+                  name: 'new-water-point',
+                  params: { scenarioId: data.scenario.id, unitId: unit.id },
+                  query: keepSeason(route.query),
+                }"
+              >
+                Ubicar aguada
+              </RouterLink>
+            </p>
+            <p v-else class="hint">{{ usablePercent }} % del total</p>
+          </div>
+          <div>
+            <dt>Agua que reponen las aguadas</dt>
+            <dd>{{ refillTotal.toLocaleString('es-AR') }} <span class="unit">L por día</span></dd>
+            <p v-if="refillWarning" class="warning">{{ refillWarning }}</p>
+            <p v-else class="hint">
+              {{ ownPoints.length === 1 ? '1 aguada' : `Entre ${ownPoints.length} aguadas` }}
+            </p>
+          </div>
+        </dl>
+
+        <div class="summary-grid">
+          <section
+            class="map-box panel"
+            :class="{ editing: editingShape, 'on-mobile': tab === 'summary' }"
+            aria-label="Mapa del sector"
+          >
+            <div v-if="editingShape" class="shape-bar">
+              <p>Arrastrar las esquinas. Tocar un borde agrega una esquina.</p>
+              <button type="button" class="btn btn-primary" :disabled="saving" @click="saveShape">
+                {{ saving ? 'Guardando…' : 'Guardar contorno' }}
+              </button>
+              <button type="button" class="btn" :disabled="saving" @click="cancelShape">
+                Cancelar
+              </button>
+            </div>
+            <UnitsMap
+              ref="mapRef"
+              :units="unitList"
+              :reference-units="neighbors"
+              :draft="null"
+              :editing-id="editingShape ? unit.id : null"
+              :water-points="ownPoints"
+              :shared-water-points="sharedPoints"
+              read-only
+              @reshape="reshaped = $event"
+            />
+            <ul
+              v-if="ownPoints.length || unit.usable_area_ha > 0 || neighbors.length"
+              class="map-legend"
+            >
+              <!-- Las compartidas se dibujan distinto: la leyenda muestra solo las propias -->
+              <li v-if="ownPoints.length"><i class="water-key"></i>Aguada</li>
+              <li v-if="unit.usable_area_ha > 0">
+                <i class="coverage-key"></i>Superficie aprovechable
+              </li>
+              <li v-if="neighbors.length"><i class="neighbor-key"></i>Sector vecino</li>
+            </ul>
+          </section>
+
+          <section
+            id="sector-water"
+            class="panel water"
+            :class="{ 'on-mobile': tab === 'water', locked: editingShape }"
+            :inert="editingShape || undefined"
+            aria-labelledby="water-heading"
+          >
+            <div class="section-heading">
+              <h2 id="water-heading">Aguadas</h2>
+              <RouterLink
+                class="btn"
+                :to="{
+                  name: 'new-water-point',
+                  params: { scenarioId: data.scenario.id, unitId: unit.id },
+                  query: keepSeason(route.query),
+                }"
+              >
+                Ubicar aguada
+              </RouterLink>
+            </div>
+            <table v-if="ownPoints.length" class="data-table water-table">
+              <thead>
+                <tr>
+                  <th scope="col">Aguada</th>
+                  <th scope="col" class="number">Repone por día</th>
+                  <th scope="col">Tipo</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="point in ownPoints" :key="point.id">
+                  <td class="name">
+                    <RouterLink
+                      class="row-link"
+                      :to="{
+                        name: 'water-point',
+                        params: {
+                          scenarioId: data.scenario.id,
+                          unitId: unit.id,
+                          waterPointId: point.id,
+                        },
+                        query: keepSeason(route.query),
+                      }"
+                    >
+                      {{ point.name }}
+                    </RouterLink>
+                    <span v-if="point.shared && !point.neighbor_unit_ids.length" class="warning">
+                      Ya no está en el límite con otro sector y no se comparte.
+                    </span>
+                  </td>
+                  <td class="number" data-label="Repone por día">
                     {{
                       point.refill_l_day === null
-                        ? 'Faltan los litros'
-                        : `Repone ${point.refill_l_day.toLocaleString('es-AR')} L por día`
+                        ? 'Sin cargar'
+                        : `${point.refill_l_day.toLocaleString('es-AR')} L`
                     }}
-                  </span>
-                  <span v-if="point.shared" class="hint mobile-only">Compartida con un vecino</span>
-                  <span v-if="point.shared && !point.neighbor_unit_ids.length" class="warning">
-                    Ya no está en el límite con otro sector y no se comparte.
-                  </span>
-                </td>
-                <td class="number desktop-cell">
-                  {{
-                    point.refill_l_day === null
-                      ? 'Sin cargar'
-                      : `${point.refill_l_day.toLocaleString('es-AR')} L`
-                  }}
-                </td>
-                <td class="desktop-cell">{{ point.shared ? 'Compartida' : 'Propia' }}</td>
-                <td class="desktop-cell row-actions">
-                  <RouterLink
-                    class="btn"
-                    :to="{
-                      name: 'water-point',
-                      params: {
-                        scenarioId: data.scenario.id,
-                        unitId: unit.id,
-                        waterPointId: point.id,
-                      },
-                      query: keepSeason(route.query),
-                    }"
-                  >
-                    Abrir<span class="visually-hidden"> {{ point.name }}</span>
-                  </RouterLink>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <p v-else class="hint empty">Este sector no tiene aguadas.</p>
-        </section>
-        <RouterLink
-          class="btn mobile-only add-water"
-          :class="{ 'on-mobile': tab === 'water' }"
-          :to="{
-            name: 'new-water-point',
-            params: { scenarioId: data.scenario.id, unitId: unit.id },
-            query: keepSeason(route.query),
-          }"
-        >
-          Ubicar aguada
-        </RouterLink>
+                  </td>
+                  <td data-label="Tipo">{{ point.shared ? 'Compartida' : 'Propia' }}</td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else class="hint empty">Este sector no tiene aguadas.</p>
+          </section>
+        </div>
       </div>
       <p v-if="actionError" class="error" role="alert">{{ actionError }}</p>
 
       <section
+        id="sector-herd"
+        role="tabpanel"
+        aria-labelledby="sector-tab-herd"
         class="panel herd-panel"
         :class="{ shown: tab === 'herd' }"
-        :aria-label="
-          season ? `Rodeo de la campaña ${seasonName(season.start_date, season.end_date)}` : 'Rodeo'
-        "
       >
         <HerdForm v-if="season" :key="season.id" :season="season" :unit-id="unit.id" />
         <p v-else class="hint">El escenario no tiene una campaña para cargar el rodeo.</p>
       </section>
-
-      <div
-        class="danger-zone desktop-only"
-        :class="{ locked: editingShape }"
-        :inert="editingShape || undefined"
-      >
-        <button type="button" class="btn" @click="removeUnit">Eliminar sector</button>
-      </div>
-
-      <!-- Celular: el cálculo queda siempre a mano, arriba de la barra -->
-      <div v-if="season && !editingShape" class="calculate-bar mobile-only">
-        <RouterLink
-          class="btn btn-primary"
-          :to="{
-            name: 'carrying-capacity',
-            query: { scenario: data.scenario.id, unit: unit.id, season: season.id },
-          }"
-        >
-          Calcular receptividad
-        </RouterLink>
-      </div>
-
-      <AppModal v-if="showingOptions" title="Opciones del sector" @close="showingOptions = false">
-        <div class="options">
-          <button type="button" class="btn" @click="openRenameFromOptions">Editar nombre</button>
-          <button type="button" class="btn" @click="startShape">Editar contorno</button>
-          <RouterLink
-            :to="{
-              name: 'scenario',
-              params: { scenarioId: data.scenario.id },
-              query: keepSeason(route.query),
-            }"
-            class="btn"
-            >Cambiar de campaña</RouterLink
-          >
-          <button type="button" class="btn btn-danger" @click="removeFromOptions">
-            Eliminar sector
-          </button>
-        </div>
-      </AppModal>
 
       <AppModal v-if="renaming" title="Nombre del sector" @close="renaming = false">
         <form class="rename" novalidate @submit.prevent="saveName">
@@ -577,23 +495,18 @@ watch(
 </template>
 
 <style scoped>
-.title-button {
-  min-height: 44px;
-  padding: 0 8px;
-}
-
 .locked {
   opacity: 0.5;
 }
 
-/* Pestañas: en el celular, Resumen, Aguadas y Rodeo; en la computadora las
-   aguadas van con el resumen */
 .tabs {
   margin: 0 -16px;
 }
 
-.desktop-tab {
-  display: none;
+.summary-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .stats {
@@ -712,32 +625,31 @@ watch(
   gap: 12px;
 }
 
-/* Aguadas en el celular: una fila por aguada, que abre su pantalla */
+/* Aguadas en el celular: una fila por aguada, que abre su pantalla, con sus
+   datos debajo del nombre */
 .water {
   padding: 0;
   overflow: hidden;
 }
 
 .water .section-heading {
-  display: none;
+  padding: 16px 20px 12px;
 }
 
-.water-table thead,
-.desktop-cell {
+.water h2 {
+  font-size: 1.2rem;
+}
+
+.water-table thead {
   display: none;
 }
 
 .water-table tbody tr {
   position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 76px;
+  display: grid;
+  gap: 2px;
   padding: 14px 20px;
   border-top: 1px solid var(--color-border);
-}
-
-.water-table tbody tr:first-child {
-  border-top: 0;
 }
 
 .water-table td {
@@ -745,8 +657,18 @@ watch(
   border: 0;
 }
 
+.water-table td[data-label] {
+  display: flex;
+  gap: 6px;
+  color: var(--color-text-muted);
+  text-align: left;
+}
+
+.water-table td[data-label]::before {
+  content: attr(data-label);
+}
+
 .water-table .name {
-  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -759,6 +681,7 @@ watch(
   text-decoration: none;
 }
 
+/* Toda la fila responde al toque */
 .row-link::after {
   content: '';
   position: absolute;
@@ -766,7 +689,7 @@ watch(
 }
 
 .empty {
-  padding: 16px 20px;
+  padding: 0 20px 16px;
 }
 
 .herd-panel {
@@ -775,26 +698,6 @@ watch(
 
 .herd-panel.shown {
   display: block;
-}
-
-.calculate-bar {
-  position: sticky;
-  margin-top: auto !important;
-  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
-  z-index: 800;
-  margin: 0 -16px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--color-border);
-  background: var(--color-background);
-}
-
-.calculate-bar .btn {
-  width: 100%;
-}
-
-.options {
-  display: grid;
-  gap: 12px;
 }
 
 .rename {
@@ -810,11 +713,35 @@ watch(
 }
 
 @media (max-width: 767px) {
+  .summary-panel:not(.on-mobile),
   .stats:not(.on-mobile),
   .map-box:not(.on-mobile),
-  .water:not(.on-mobile),
-  .add-water:not(.on-mobile) {
+  .water:not(.on-mobile) {
     display: none;
+  }
+
+  /* «Calcular receptividad» queda fijo abajo, siempre a mano. En Rodeo se
+     esconde, para guardar el rodeo antes de calcular */
+  .page .calculate-action.btn.btn-primary {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: calc(var(--nav-height) + 12px + env(safe-area-inset-bottom));
+    min-height: 52px;
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    box-shadow: 0 -8px 16px var(--color-background);
+  }
+
+  .page .calculate-action.off-mobile {
+    display: none;
+  }
+
+  /* Lugar para que el botón fijo no tape lo último de la pantalla */
+  .herd-panel,
+  .summary-panel {
+    margin-bottom: 72px;
   }
 }
 
@@ -832,17 +759,15 @@ watch(
     padding: 0 18px;
   }
 
-  .mobile-tab {
+  .water-tab {
     display: none;
   }
 
-  .desktop-tab {
-    display: inline-flex;
-    align-items: center;
+  .summary-panel {
+    gap: 24px;
   }
 
-  .stats:not(.on-desktop),
-  .summary-grid:not(.on-desktop) {
+  .summary-panel:not(.on-desktop) {
     display: none;
   }
 
@@ -870,8 +795,7 @@ watch(
   }
 
   .water .section-heading {
-    display: flex;
-    padding-bottom: 12px;
+    padding: 0 0 12px;
   }
 
   .water h2 {
@@ -884,44 +808,34 @@ watch(
 
   .water-table tbody tr {
     display: table-row;
-    min-height: 0;
     padding: 0;
   }
 
-  .water-table td {
+  .water-table td,
+  .water-table td[data-label] {
+    display: table-cell;
     height: 58px;
     padding: 10px;
     border-bottom: 1px solid var(--color-border);
+    color: var(--color-text);
   }
 
-  .water-table .name {
-    display: table-cell;
+  .water-table td.number {
+    text-align: right;
   }
 
-  .desktop-cell {
-    display: table-cell;
+  .water-table td[data-label]::before {
+    content: none;
   }
 
   .row-link {
     font-size: 1rem;
     font-weight: 600;
+    text-decoration: underline;
   }
 
   .row-link::after {
     display: none;
-  }
-
-  .row-actions {
-    text-align: right;
-  }
-
-  .row-actions .btn {
-    min-height: 44px;
-  }
-
-  .danger-zone {
-    display: flex;
-    justify-content: flex-end;
   }
 }
 

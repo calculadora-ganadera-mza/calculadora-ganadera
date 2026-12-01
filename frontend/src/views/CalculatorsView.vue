@@ -9,7 +9,7 @@ import {
 } from '@/api/carryingCapacity'
 import { ApiError } from '@/api/errors'
 import AppModal from '@/components/AppModal.vue'
-import { oneDecimal, upToOneDecimal } from '@/utils/format'
+import { formatDateTime, formatDay, oneDecimal, upToOneDecimal } from '@/utils/format'
 import { seasonName } from '@/utils/season'
 
 const history = ref<CarryingCapacityCalculationSummary[]>([])
@@ -18,16 +18,6 @@ const error = ref('')
 const pendingDelete = ref<CarryingCapacityCalculationSummary | null>(null)
 const deletingId = ref<number | null>(null)
 const deleteError = ref('')
-
-const dateFormat = new Intl.DateTimeFormat('es-AR', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-})
-const dateTimeFormat = new Intl.DateTimeFormat('es-AR', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-})
 
 function itemContext(item: CarryingCapacityCalculationSummary): string {
   const season = seasonName(item.season_start_date, item.season_end_date)
@@ -154,11 +144,8 @@ onMounted(loadHistory)
               </td>
               <td class="number desktop-cell">{{ upToOneDecimal.format(item.rainfall_mm) }} mm</td>
               <td class="desktop-cell">
-                <time
-                  :datetime="item.created_at"
-                  :title="dateTimeFormat.format(new Date(item.created_at))"
-                >
-                  {{ dateFormat.format(new Date(item.created_at)) }}
+                <time :datetime="item.created_at" :title="formatDateTime(item.created_at)">
+                  {{ formatDay(item.created_at) }}
                 </time>
               </td>
               <td class="row-actions">

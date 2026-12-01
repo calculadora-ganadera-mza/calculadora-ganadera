@@ -1,4 +1,9 @@
 import './assets/main.css'
+// Inter viene con la app (solo latin, que cubre el español), también sin conexión
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-500.css'
+import '@fontsource/inter/latin-600.css'
+import '@fontsource/inter/latin-700.css'
 
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'

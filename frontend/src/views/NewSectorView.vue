@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import FarmBreadcrumb from '@/components/FarmBreadcrumb.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -49,16 +49,35 @@ async function load() {
   }
 }
 
-// Paso 2: con el contorno cerrado se pide el nombre, con uno propuesto
-function onDraw(polygon: PolygonGeoJSON) {
-  draft.value = polygon
-  saveError.value = ''
-  if (!name.value.trim()) name.value = `Sector ${(data.value?.units.length ?? 0) + 1}`
+const nameInput = ref<HTMLInputElement>()
+const firstStep = ref<HTMLHeadingElement>()
+// Lo que anuncia el lector de pantalla al cerrar el contorno o al borrarlo
+const drawStatus = ref('')
+
+// Primer «Sector N» que no tenga ya otro sector del escenario
+function proposedName(): string {
+  const taken = new Set((data.value?.units ?? []).map((unit) => unit.name.trim().toLowerCase()))
+  let number = (data.value?.units.length ?? 0) + 1
+  while (taken.has(`sector ${number}`)) number += 1
+  return `Sector ${number}`
 }
 
-function drawAgain() {
+// Paso 2: con el contorno cerrado se pide el nombre, con uno propuesto
+async function onDraw(polygon: PolygonGeoJSON) {
+  draft.value = polygon
+  saveError.value = ''
+  if (!name.value.trim()) name.value = proposedName()
+  drawStatus.value = 'El contorno quedó cerrado. Falta el nombre del sector.'
+  await nextTick()
+  nameInput.value?.focus()
+}
+
+async function drawAgain() {
   draft.value = null
   saveError.value = ''
+  drawStatus.value = 'Se borró el contorno. Hay que dibujarlo de nuevo.'
+  await nextTick()
+  firstStep.value?.focus()
 }
 
 async function save() {
@@ -131,9 +150,6 @@ watch(() => route.params.scenarioId, load, { immediate: true })
     </div>
     <div v-else-if="data" class="layout">
       <section class="map-box panel" aria-label="Mapa">
-        <p v-if="!draft" class="map-hint mobile-only" role="status">
-          Tocar el ícono del polígono y después cada esquina del sector.
-        </p>
         <UnitsMap
           :units="NO_UNITS"
           :reference-units="data.units"
@@ -147,7 +163,7 @@ watch(() => route.params.scenarioId, load, { immediate: true })
           <li :aria-current="draft ? undefined : 'step'" :class="{ done: draft }">
             <span class="step-number" aria-hidden="true">1</span>
             <div class="step-body">
-              <h2>Dibujar el contorno</h2>
+              <h2 ref="firstStep" tabindex="-1">Dibujar el contorno</h2>
               <p v-if="!draft" class="hint">
                 Tocar el ícono del polígono y después cada esquina. Para cerrar, tocar la primera.
               </p>
@@ -162,12 +178,19 @@ watch(() => route.params.scenarioId, load, { immediate: true })
               <template v-else>
                 <div class="field">
                   <label for="unit-name">Nombre del sector</label>
-                  <input id="unit-name" v-model="name" maxlength="100" autocomplete="off" />
+                  <input
+                    id="unit-name"
+                    ref="nameInput"
+                    v-model="name"
+                    maxlength="100"
+                    autocomplete="off"
+                  />
                 </div>
               </template>
             </div>
           </li>
         </ol>
+        <p class="visually-hidden" role="status">{{ drawStatus }}</p>
         <p v-if="saveError" class="error" role="alert">{{ saveError }}</p>
         <div class="actions">
           <button class="btn btn-primary" :disabled="saving">
@@ -207,12 +230,6 @@ watch(() => route.params.scenarioId, load, { immediate: true })
 .map-box :deep(.units-map) {
   border: 0;
   border-radius: 0;
-}
-
-.map-hint {
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--color-border);
-  font-weight: 600;
 }
 
 .side {

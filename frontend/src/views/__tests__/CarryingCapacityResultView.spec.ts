@@ -144,8 +144,15 @@ describe('Resultado de receptividad', () => {
     const wrapper = await open()
 
     expect(calculateCarryingCapacity).toHaveBeenCalledWith(2, { ...herd, rainfall_mm: 300 })
-    expect(wrapper.find('.subtitle').text()).toBe('Sector 1, campaña 2026/27')
-    const sector = wrapper.findAll('a').find((a) => a.text() === 'La Esperanza, Sector 1')!
+    // Cada dato va en su propio span, sin comas
+    expect(wrapper.findAll('.subtitle span').map((span) => span.text())).toEqual([
+      'Sector 1',
+      'Campaña 2026/27',
+    ])
+    // Las migas llevan al escenario y al sector por separado
+    const scenarioLink = wrapper.findAll('.breadcrumb a').find((a) => a.text() === 'La Esperanza')!
+    expect(scenarioLink.attributes('href')).toBe('/farm/7?season=12')
+    const sector = wrapper.findAll('.breadcrumb a').find((a) => a.text() === 'Sector 1')!
     expect(sector.attributes('href')).toBe('/farm/7/sectors/2?season=12')
     // El rodeo máximo va primero y destacado
     expect(wrapper.findAll('.kpi .value').map((value) => value.text())).toEqual([
@@ -451,7 +458,7 @@ describe('Resultado de receptividad', () => {
 
     const wrapper = await open()
     // «Simular» está solo en el celular; se toma el nombre completo de cada botón
-    const buttons = wrapper.findAll('.save-actions button:not(.mobile-only)')
+    const buttons = wrapper.findAll('.save-actions button:not(.simulate-button)')
     expect(buttons.map(fullLabel)).toEqual(['Guardar como resultado de la campaña'])
 
     await buttons[0]!.trigger('click')
@@ -487,7 +494,7 @@ describe('Resultado de receptividad', () => {
     await wrapper.get('.simulate-button').trigger('click')
 
     // Antes de recalcular aparecen los dos botones, ambos deshabilitados
-    const saveButtons = () => wrapper.findAll('.save-actions button:not(.mobile-only)')
+    const saveButtons = () => wrapper.findAll('.save-actions button:not(.simulate-button)')
     expect(saveButtons().map(fullLabel)).toEqual([
       'Guardar como resultado de la campaña',
       'Guardar como simulación',
