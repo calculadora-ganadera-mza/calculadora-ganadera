@@ -19,8 +19,8 @@ export default defineConfig({
         short_name: 'Calc. ganadera',
         description: 'Seguimiento del ciclo ganadero: cría, recría y engorde',
         lang: 'es-AR',
-        theme_color: '#3d6b35',
-        background_color: '#f7f5f0',
+        theme_color: '#a1362f',
+        background_color: '#f5f3ec',
         display: 'standalone',
         start_url: '/',
         icons: [
