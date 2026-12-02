@@ -293,6 +293,8 @@ watch(() => route.params.scenarioId, load, { immediate: true })
 }
 
 .actions .text-button {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
 }
 

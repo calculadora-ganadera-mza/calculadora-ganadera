@@ -195,11 +195,11 @@ describe('gestos, nombres y textos del mapa', () => {
     Object.assign(L.Browser, { svg })
   })
 
-  it('con mouse, la rueda no hace zoom y el mapa se arrastra', () => {
+  it('con mouse, la rueda hace zoom y el mapa se arrastra', () => {
     pointer(false)
     const map = open()
 
-    expect(map.scrollWheelZoom.enabled()).toBe(false)
+    expect(map.scrollWheelZoom.enabled()).toBe(true)
     expect(map.doubleClickZoom.enabled()).toBe(true)
     expect(map.dragging.enabled()).toBe(true)
     expect(wrapper!.find('.touch-hint').exists()).toBe(false)

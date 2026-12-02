@@ -225,6 +225,20 @@ describe('HerdForm', () => {
     expect(createHerd).not.toHaveBeenCalled()
   })
 
+  it('avisa cuando se toca un campo y cuando se guarda', async () => {
+    vi.mocked(listHerds).mockResolvedValue([HERD])
+    vi.mocked(updateHerd).mockResolvedValue(HERD)
+    const wrapper = await openForm()
+
+    await input(wrapper, 'qty-3-1').setValue(120)
+    expect(wrapper.emitted('edit')).toBeTruthy()
+    expect(wrapper.emitted('saved')).toBeUndefined()
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.emitted('saved')).toHaveLength(1)
+  })
+
   it.each(['crear', 'reemplazar'])('muestra el error de entore al %s', async (action) => {
     const message = 'El inicio y el fin del entore tienen que estar dentro de la campaña.'
     vi.mocked(listHerds).mockResolvedValue(action === 'crear' ? [] : [HERD])

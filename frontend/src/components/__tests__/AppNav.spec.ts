@@ -59,4 +59,10 @@ describe('AppNav', () => {
     expect(wrapper.get('.user').text()).toContain('ana@example.com')
     expect(wrapper.get('.logout').text()).toBe('Cerrar sesión')
   })
+
+  it('deja cortar el correo solo en la @', async () => {
+    const wrapper = await mountAt('/')
+
+    expect(wrapper.get('.user span').html()).toMatch(/ana<wbr[^>]*>@example\.com/)
+  })
 })

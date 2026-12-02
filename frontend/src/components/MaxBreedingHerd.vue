@@ -24,9 +24,8 @@ const herdWarnings = computed(() =>
       <h2 class="term heading">
         <button type="button" aria-describedby="tip-max-breeding">Rodeo de cría máximo</button>
         <span id="tip-max-breeding" class="tip" role="tooltip">
-          Rodeo de cría estándar que entra en el sector. Parte del límite por pasto y baja si en
-          verano necesita más agua de la que reponen las aguadas. Como usa sus propios litros por
-          EV, puede quedar por encima del rodeo máximo.
+          Rodeo de cría estándar que entra en el sector. Puede superar al rodeo máximo porque el
+          agua se calcula con sus propios animales.
         </span>
       </h2>
       <span v-if="herd" class="total">{{ upToOneDecimal.format(herd.cow_equivalents) }} EV</span>

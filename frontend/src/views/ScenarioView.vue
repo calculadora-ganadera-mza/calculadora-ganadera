@@ -68,11 +68,9 @@ const totalUsableArea = computed(() =>
   (data.value?.units ?? []).reduce((total, unit) => total + unit.usable_area_ha, 0),
 )
 
-// Cantidad de aguadas en palabras, para la lista del celular
-function waterPointText(unitId: number): string {
-  const count = waterPointCount(unitId)
-  if (count === 0) return 'Sin aguadas'
-  return count === 1 ? '1 aguada' : `${count} aguadas`
+// En el celular la tabla no tiene encabezado: la cantidad de aguadas lleva la palabra al lado
+function waterPointWord(count: number): string {
+  return count === 1 ? 'aguada' : 'aguadas'
 }
 
 function waterPointCount(unitId: number): number {
@@ -286,7 +284,7 @@ watch(() => route.params.scenarioId, load, { immediate: true })
               <th scope="col">Sector</th>
               <th scope="col" class="number">Superficie</th>
               <th scope="col" class="number">Aprovechable</th>
-              <th scope="col">Aguadas</th>
+              <th scope="col" class="number">Aguadas</th>
             </tr>
           </thead>
           <tbody>
@@ -305,12 +303,18 @@ watch(() => route.params.scenarioId, load, { immediate: true })
               </td>
               <td class="number area">{{ hectares(unit.area_ha) }} ha</td>
               <td class="number desktop-cell">{{ hectares(unit.usable_area_ha) }} ha</td>
-              <td class="number water-count">{{ waterPointText(unit.id) }}</td>
+              <td class="water-count">
+                {{ waterPointCount(unit.id) }}
+                <span class="mobile-only">{{ waterPointWord(waterPointCount(unit.id)) }}</span>
+              </td>
             </tr>
           </tbody>
           <tfoot>
             <tr>
-              <th scope="row">Total de {{ data.units.length }} sectores</th>
+              <th scope="row">
+                Total de {{ data.units.length }}
+                {{ data.units.length === 1 ? 'sector' : 'sectores' }}
+              </th>
               <td class="number area">{{ hectares(totalArea) }} ha</td>
               <td class="number desktop-cell">{{ hectares(totalUsableArea) }} ha</td>
               <td class="number desktop-cell">{{ data.waterPoints.length }}</td>
@@ -487,7 +491,6 @@ watch(() => route.params.scenarioId, load, { immediate: true })
 .sector-table .water-count {
   grid-column: 1;
   color: var(--color-text-muted);
-  text-align: left;
 }
 
 .sector-table tfoot tr {
@@ -599,12 +602,17 @@ watch(() => route.params.scenarioId, load, { immediate: true })
 
   .sector-table .water-count {
     color: var(--color-text);
+    text-align: right;
   }
 
   .sector-table td {
     height: 58px;
     padding: 10px;
     border-bottom: 1px solid var(--color-border);
+  }
+
+  .sector-table thead th {
+    padding: 0 10px 10px;
   }
 
   .sector-table .name {
@@ -627,6 +635,9 @@ watch(() => route.params.scenarioId, load, { immediate: true })
 
   .sector-table .area {
     font-size: 1rem;
+  }
+
+  .sector-table tbody .area {
     font-weight: 400;
   }
 
@@ -639,7 +650,7 @@ watch(() => route.params.scenarioId, load, { immediate: true })
     text-align: left;
   }
 
-  .sector-table tfoot td {
+  .sector-table tfoot td.number {
     text-align: right;
   }
 }

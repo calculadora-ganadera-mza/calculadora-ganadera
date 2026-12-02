@@ -12,9 +12,8 @@ import AppModal from '@/components/AppModal.vue'
 import CalculationDetails from '@/components/CalculationDetails.vue'
 import CarryingCapacityResults from '@/components/CarryingCapacityResults.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import { oneDecimal, upToOneDecimal } from '@/utils/format'
+import { formatDateTime, oneDecimal, upToOneDecimal } from '@/utils/format'
 import { seasonName } from '@/utils/season'
-import { formatDateTime } from '@/utils/format'
 
 const route = useRoute()
 const router = useRouter()

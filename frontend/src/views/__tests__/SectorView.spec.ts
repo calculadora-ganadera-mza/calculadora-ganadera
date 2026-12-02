@@ -279,6 +279,41 @@ describe('Pantalla del sector', () => {
     expect(wrapper.get('.herd-panel').classes()).toContain('shown')
   })
 
+  it('la pestaña Aguadas apunta al panel que muestra y le da su nombre', async () => {
+    const { wrapper } = await openAt('/farm/7/sectors/1')
+
+    expect(button(wrapper, 'Aguadas').attributes('aria-controls')).toBe('sector-summary')
+    await button(wrapper, 'Aguadas').trigger('click')
+    expect(wrapper.get('#sector-summary').attributes('aria-labelledby')).toBe('sector-tab-water')
+  })
+
+  it('en el celular esconde «Calcular receptividad» al editar el contorno', async () => {
+    const { wrapper } = await openAt('/farm/7/sectors/1')
+    const calculate = () => wrapper.findAll('a').find((a) => a.text() === 'Calcular receptividad')!
+
+    expect(calculate().classes()).not.toContain('off-mobile')
+    await button(wrapper, 'Editar contorno').trigger('click')
+    expect(calculate().classes()).toContain('off-mobile')
+  })
+
+  it('pide confirmación para salir con cambios del rodeo sin guardar', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false)
+    const { wrapper, router } = await openAt('/farm/7/sectors/1')
+    const herd = wrapper.getComponent({ name: 'HerdForm' })
+
+    herd.vm.$emit('edit')
+    await router.push('/farm/7')
+    expect(confirm).toHaveBeenCalledWith(
+      'Hay cambios del rodeo sin guardar. ¿Salir sin guardarlos?',
+    )
+    expect(router.currentRoute.value.path).toBe('/farm/7/sectors/1')
+
+    herd.vm.$emit('saved')
+    await router.push('/farm/7')
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(router.currentRoute.value.path).toBe('/farm/7')
+  })
+
   it('elimina el sector y vuelve al escenario con la misma campaña', async () => {
     vi.spyOn(window, 'confirm').mockReturnValueOnce(true)
     vi.mocked(deleteProductionUnit).mockResolvedValue()

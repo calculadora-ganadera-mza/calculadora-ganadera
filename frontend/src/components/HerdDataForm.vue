@@ -238,11 +238,6 @@ legend {
   font-weight: 700;
 }
 
-fieldset + fieldset {
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
-}
-
 .check .hint {
   display: block;
 }

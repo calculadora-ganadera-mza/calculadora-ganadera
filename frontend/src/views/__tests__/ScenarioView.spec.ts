@@ -54,7 +54,7 @@ describe('Pantalla del escenario', () => {
     const rows = wrapper.findAll('tbody tr').map((row) => row.findAll('td').map((c) => c.text()))
     expect(rows).toEqual([
       ['Potrero Norte', '100 ha', '60 ha', '2 aguadas'],
-      ['Potrero Sur', '50 ha', '50 ha', 'Sin aguadas'],
+      ['Potrero Sur', '50 ha', '50 ha', '0 aguadas'],
     ])
     expect(wrapper.get('tbody a').attributes('href')).toBe('/farm/7/sectors/1')
     const map = wrapper.getComponent({ name: 'UnitsMap' })
