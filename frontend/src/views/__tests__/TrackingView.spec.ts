@@ -46,7 +46,7 @@ beforeEach(() => {
 })
 
 function rows(wrapper: Awaited<ReturnType<typeof openAt>>['wrapper']) {
-  return wrapper.findAll('tbody tr').map((row) => row.findAll('td').map((cell) => cell.text()))
+  return wrapper.findAll('tbody tr').map((row) => row.findAll('th, td').map((cell) => cell.text()))
 }
 
 describe('Seguimiento', () => {
@@ -54,7 +54,10 @@ describe('Seguimiento', () => {
     const { wrapper } = await openAt('/tracking')
 
     expect(listProductionUnits).toHaveBeenCalledWith(7)
-    expect(wrapper.get('.summary').text()).toBe('La Aguada Principal')
+    expect(wrapper.findAll('.subtitle span').map((span) => span.text())).toEqual([
+      'La Aguada',
+      'Escenario principal',
+    ])
     expect(getUnitHistory).toHaveBeenCalledWith(1)
     expect(wrapper.getComponent({ name: 'HistoryCharts' }).props()).toEqual({
       entries: HISTORY,
@@ -66,13 +69,30 @@ describe('Seguimiento', () => {
       'Toro',
       'Destete',
       'Reposición',
-      'Lluvia de la campaña anterior',
+      'Lluvia',
     ])
     expect(rows(wrapper)).toEqual([
       ['2025/26', '—', '—', '—', '—', '260 mm'],
       ['2026/27', '80', '3', '65 %', '20 %', '300 mm'],
     ])
     expect(wrapper.get('tbody a').attributes('href')).toBe('/farm/7/sectors/1?season=11')
+  })
+
+  it('en el celular compara la campaña más nueva con la anterior', async () => {
+    const { wrapper } = await openAt('/tracking')
+
+    const comparison = wrapper.get('.comparison')
+    expect(comparison.text()).toContain('Campaña 2026/27 contra 2025/26')
+    const rows = comparison
+      .findAll('dl > div')
+      .map((row) => [row.get('dt').text(), row.get('dd').text()])
+    expect(rows).toEqual([
+      ['Vaca', '80'],
+      ['Toro', '3'],
+      ['Destete', '65 %'],
+      ['Reposición', '20 %'],
+      ['Lluvia', '300 mm40 mm más'],
+    ])
   })
 
   it('al elegir otro sector lo deja en la dirección y carga su evolución', async () => {
@@ -101,6 +121,10 @@ describe('Seguimiento', () => {
     ])
     vi.mocked(getUnitHistory).mockResolvedValue([entry(10, 2024), ...HISTORY])
 
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Cargar una campaña anterior')!
+      .trigger('click')
     const add = wrapper.findAll('button').find((b) => b.text() === 'Agregar campaña 2024/25')!
     await add.trigger('click')
     await flushPromises()
@@ -120,7 +144,7 @@ describe('Seguimiento', () => {
     const { wrapper } = await openAt('/tracking')
 
     expect(wrapper.text()).toContain('Todavía no hay un escenario.')
-    expect(wrapper.get('main a, section a').attributes('href')).toBe('/farm')
+    expect(wrapper.get('p.hint a').attributes('href')).toBe('/farm')
     expect(listProductionUnits).not.toHaveBeenCalled()
   })
 

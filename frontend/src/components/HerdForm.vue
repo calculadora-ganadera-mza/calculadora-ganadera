@@ -97,25 +97,6 @@ onMounted(load)
 
 <style scoped>
 .saved {
-  margin: 0;
   color: var(--color-success);
-}
-
-/* Botón principal, como lo hace la calculadora con el mismo formulario */
-.herd :deep(button[type='submit']) {
-  min-height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--color-primary);
-  border-radius: 8px;
-  background: var(--color-primary);
-  color: var(--color-surface);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.herd :deep(button[type='submit']:disabled) {
-  opacity: 0.6;
-  cursor: default;
 }
 </style>

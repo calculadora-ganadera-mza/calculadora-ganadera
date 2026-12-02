@@ -10,11 +10,12 @@ import {
 import { ApiError } from '@/api/errors'
 import CalculationDetails from '@/components/CalculationDetails.vue'
 import CarryingCapacityResults from '@/components/CarryingCapacityResults.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import HerdDataForm from '@/components/HerdDataForm.vue'
 import { listAnimalCategories, listHerds, type AnimalCategory, type HerdData } from '@/api/herds'
 import { listProductionUnits, type ProductionUnit } from '@/api/productionUnits'
 import { listScenarios, listSeasons, type Scenario, type Season } from '@/api/scenarios'
-import { seasonLabel } from '@/utils/season'
+import { seasonName } from '@/utils/season'
 
 const route = useRoute()
 const scenario = ref<Scenario>()
@@ -230,43 +231,48 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="result-page">
-    <nav class="breadcrumb" aria-label="Ubicación">
+  <div class="page">
+    <PageHeader
+      title="Receptividad"
+      :subtitle="
+        unit && season
+          ? [unit.name, `Campaña ${seasonName(season.start_date, season.end_date)}`]
+          : []
+      "
+      back="/calculators/carrying-capacity"
+      back-label="Volver a Calcular"
+    />
+    <nav class="breadcrumb desktop-only" aria-label="Ubicación">
       <RouterLink to="/calculators">Calculadoras</RouterLink>
       <span aria-hidden="true">›</span>
       <span>Receptividad</span>
+      <template v-if="scenario && unit && season">
+        <span aria-hidden="true">›</span>
+        <RouterLink
+          :to="{
+            name: 'scenario',
+            params: { scenarioId: scenario.id },
+            query: { season: season.id },
+          }"
+        >
+          {{ scenario.name }}
+        </RouterLink>
+        <span aria-hidden="true">›</span>
+        <RouterLink
+          :to="{
+            name: 'sector',
+            params: { scenarioId: scenario.id, unitId: unit.id },
+            query: { season: season.id },
+          }"
+        >
+          {{ unit.name }}
+        </RouterLink>
+      </template>
     </nav>
-    <header class="result-header">
-      <div>
-        <h1>Receptividad</h1>
-        <p v-if="scenario && unit && season" class="subtitle">
-          <span>{{ scenario.name }}</span>
-          <span>{{ unit.name }}</span>
-          <span>Campaña {{ seasonLabel(season.start_date, season.end_date) }}</span>
-          <RouterLink
-            :to="{
-              name: 'sector',
-              params: { scenarioId: scenario.id, unitId: unit.id },
-              query: { season: season.id },
-            }"
-          >
-            ver sector
-          </RouterLink>
-        </p>
-      </div>
-      <button
-        v-if="result && !simulation"
-        class="simulate-button"
-        type="button"
-        @click="startSimulation"
-      >
-        Simular otros valores
-      </button>
-    </header>
-    <p v-if="loading">Calculando…</p>
-    <div v-else-if="error" class="error" role="alert">
-      <p>{{ error }}</p>
-      <button type="button" @click="load">Reintentar</button>
+    <p v-if="loading" class="hint" role="status">Calculando…</p>
+    <div v-else-if="error" class="panel" role="alert">
+      <p class="error">{{ error }}</p>
+      <button type="button" class="btn" @click="load">Reintentar</button>
     </div>
     <p v-else-if="missing === 'rainfall' && scenario && season" class="missing" role="alert">
       Para calcular falta cargar la lluvia de la campaña anterior.
@@ -298,7 +304,7 @@ onMounted(load)
           <strong>Modo simulación</strong>
           <p>Los cambios de la simulación son temporales.</p>
         </div>
-        <button class="simulate-button" type="button" @click="exitSimulation">
+        <button class="btn simulate-button" type="button" @click="exitSimulation">
           Volver a mis datos
         </button>
       </div>
@@ -341,15 +347,28 @@ onMounted(load)
           </fieldset>
         </HerdDataForm>
       </section>
-      <div class="save-bar">
+      <div class="save-bar" :class="{ 'in-simulation': simulation }">
         <div class="save-actions">
+          <button
+            v-if="!simulation"
+            class="btn simulate-button"
+            type="button"
+            @click="startSimulation"
+          >
+            <span class="mobile-only">Simular</span>
+            <span class="desktop-only">Simular otros valores</span>
+          </button>
           <button
             class="btn btn-primary"
             type="button"
             :disabled="savingKind !== null || !canSave || alreadySaved"
             @click="saveCalculation('result')"
           >
-            {{ savingKind === 'result' ? 'Guardando…' : 'Guardar como resultado de la campaña' }}
+            <template v-if="savingKind === 'result'">Guardando…</template>
+            <template v-else>
+              <span class="desktop-only">Guardar como resultado de la campaña</span>
+              <span class="mobile-only">Guardar resultado</span>
+            </template>
           </button>
           <button
             v-if="simulation"
@@ -358,7 +377,11 @@ onMounted(load)
             :disabled="savingKind !== null || !canSave || alreadySaved"
             @click="saveCalculation('simulation')"
           >
-            {{ savingKind === 'simulation' ? 'Guardando…' : 'Guardar como simulación' }}
+            <template v-if="savingKind === 'simulation'">Guardando…</template>
+            <template v-else>
+              <span class="desktop-only">Guardar como simulación</span>
+              <span class="mobile-only">Guardar simulación</span>
+            </template>
           </button>
         </div>
         <p v-if="!canSave" class="hint save-hint">
@@ -370,179 +393,158 @@ onMounted(load)
       <CarryingCapacityResults
         :result="simulation?.calculated?.result ?? result"
         :rainfall-mm="simulation?.calculated?.rainfallMm ?? season.rainfall_mm"
-      />
-      <CalculationDetails
-        v-if="campaignHerd"
-        :result="simulation?.calculated?.result ?? result"
-        :rainfall-mm="simulation?.calculated?.rainfallMm ?? season.rainfall_mm"
-        :herd="simulation?.calculated?.herd ?? campaignHerd"
-        :categories="categories"
-        :bulls-per100-cows="simulation?.calculated?.bullsPer100Cows"
-        :links="links"
-      />
+      >
+        <template v-if="campaignHerd" #details>
+          <CalculationDetails
+            :result="simulation?.calculated?.result ?? result"
+            :rainfall-mm="simulation?.calculated?.rainfallMm ?? season.rainfall_mm"
+            :herd="simulation?.calculated?.herd ?? campaignHerd"
+            :categories="categories"
+            :bulls-per100-cows="simulation?.calculated?.bullsPer100Cows"
+            :links="links"
+          />
+        </template>
+      </CarryingCapacityResults>
     </template>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-.result-page {
-  max-width: 1100px;
-}
-.result-header {
+.breadcrumb {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 12px 24px;
-  margin-bottom: 12px;
+  gap: 8px;
+  color: var(--color-text-muted);
 }
-.simulate-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  margin-inline-start: auto;
-  padding: 0 14px;
-  border: 1px solid var(--color-primary);
-  border-radius: 8px;
-  background: var(--color-surface);
-  color: var(--color-primary);
-  font: inherit;
-  cursor: pointer;
+
+.missing a {
+  font-weight: 600;
 }
-.simulate-button:hover {
-  background: var(--color-primary-soft);
-}
+
 .simulation-notice,
 .simulation-panel {
-  padding: 16px;
-  margin-bottom: 16px;
+  padding: 16px 20px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: 16px;
 }
+
 .simulation-notice {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
-  background: var(--color-primary-soft);
+  justify-content: space-between;
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-soft);
 }
+
 .simulation-notice p {
-  margin: 4px 0 0;
+  margin-top: 4px;
 }
+
 .simulation-panel {
+  display: grid;
+  gap: 12px;
   background: var(--color-surface);
 }
+
 .simulation-panel h2 {
-  margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.2rem;
 }
-.simulation-panel .simulation-form {
-  display: grid;
-  max-width: none;
-}
+
 .simulation-form :deep(fieldset) {
   min-width: 0;
 }
+
 .simulation-inputs {
   display: grid;
-  gap: 10px;
+  gap: 14px;
   min-width: 0;
   margin: 0;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
+  padding: 0 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
 }
+
 .simulation-inputs legend {
-  padding: 0 4px;
-  font-weight: 600;
+  margin-bottom: 10px;
+  padding: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
 }
+
 .simulation-inputs label {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   font-weight: 600;
 }
+
 .simulation-inputs input {
   width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--color-field-border);
+  border-radius: 10px;
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+  font-weight: 400;
 }
-.simulation-panel :deep(button[type='submit']) {
-  justify-self: start;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--color-primary);
-  color: var(--color-surface);
-  font: inherit;
-  cursor: pointer;
-}
-.simulation-panel :deep(button[type='submit']:disabled) {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-@media (min-width: 900px) {
-  .simulation-form,
-  .simulation-inputs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .simulation-inputs,
-  .simulation-form :deep([role='alert']) {
-    grid-column: 1 / -1;
-  }
-}
-.breadcrumb {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 20px;
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-}
-.breadcrumb a,
-.subtitle a,
-.missing a {
-  color: var(--color-primary);
-}
-.subtitle {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0;
-  color: var(--color-text-muted);
-}
-.error p {
-  color: var(--color-danger);
-}
-.error button {
-  padding: 6px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
-}
+
+/* Guardar: en el celular queda abajo, siempre a mano */
 .save-bar {
-  margin-bottom: 16px;
+  order: 10;
+  position: sticky;
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
+  z-index: 800;
+  display: grid;
+  gap: 8px;
+  margin: auto -16px 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-background);
 }
+
+.save-bar.in-simulation {
+  position: static;
+  order: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 .save-actions {
   display: flex;
-  flex-wrap: wrap;
   gap: 10px;
 }
-.save-hint {
-  margin-top: 8px;
+
+.save-actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
 }
+
 .saved-notice {
-  margin: 10px 0 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+@media (min-width: 768px) {
+  .save-bar {
+    order: 0;
+    position: static;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .save-actions {
+    flex-wrap: wrap;
+  }
+
+  .save-actions .btn {
+    flex: none;
+  }
 }
 </style>

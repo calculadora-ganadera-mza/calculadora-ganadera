@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '@/components/PageHeader.vue'
 import { onMounted, ref } from 'vue'
 import { ApiError } from '@/api/errors'
 import { listAnimalCategories, type AnimalCategory } from '@/api/herds'
@@ -111,38 +112,39 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="admin-page">
-    <h1>Administración</h1>
-    <p class="subtitle">
-      Valores de referencia que usa la calculadora. Un cambio se aplica en el próximo cálculo.
-    </p>
+  <div class="page">
+    <PageHeader
+      title="Administración"
+      subtitle="Un cambio se aplica en el próximo cálculo."
+      back="/account"
+      back-label="Volver a Cuenta"
+    />
 
-    <p v-if="loading">Cargando…</p>
-    <div v-else-if="loadError" role="alert">
-      <p>{{ loadError }}</p>
-      <button type="button" @click="load">Reintentar</button>
+    <p v-if="loading" class="hint" role="status">Cargando…</p>
+    <div v-else-if="loadError" class="panel" role="alert">
+      <p class="error">{{ loadError }}</p>
+      <button type="button" class="btn" @click="load">Reintentar</button>
     </div>
 
     <template v-else>
-      <section class="card" aria-labelledby="parameters-title">
+      <section class="panel admin-card" aria-labelledby="parameters-title">
         <h2 id="parameters-title">Parámetros</h2>
-        <p class="hint">Los índices pueden quedar vacíos hasta que se conozca su valor.</p>
-        <table>
+        <table class="data-table stack-table">
           <thead>
             <tr>
               <th scope="col">Parámetro</th>
               <th scope="col">Valor</th>
               <th scope="col">Unidad</th>
-              <th scope="col"><span class="sr-only">Acciones</span></th>
+              <th scope="col"><span class="visually-hidden">Acciones</span></th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="row in parameters" :key="row.key">
-              <td>
+              <td class="row-title">
                 <label :for="`param-${row.key}`">{{ row.description }}</label>
                 <code>{{ row.key }}</code>
               </td>
-              <td>
+              <td data-label="Valor">
                 <input
                   :id="`param-${row.key}`"
                   v-model.number="row.draft"
@@ -152,9 +154,11 @@ onMounted(load)
                   placeholder="Sin cargar"
                 />
               </td>
-              <td>{{ row.unit }}</td>
-              <td>
-                <button type="button" @click="saveParameter(row)">Guardar</button>
+              <td data-label="Unidad">{{ row.unit }}</td>
+              <td class="row-actions">
+                <button type="button" class="btn" @click="saveParameter(row)">
+                  Guardar<span class="visually-hidden"> {{ row.description }}</span>
+                </button>
                 <p v-if="row.error" class="error" role="alert">{{ row.error }}</p>
                 <p v-if="row.status" class="saved" role="status">{{ row.status }}</p>
               </td>
@@ -163,21 +167,21 @@ onMounted(load)
         </table>
       </section>
 
-      <section class="card" aria-labelledby="categories-title">
+      <section class="panel admin-card" aria-labelledby="categories-title">
         <h2 id="categories-title">Categorías de animales</h2>
-        <table>
+        <table class="data-table stack-table">
           <thead>
             <tr>
               <th scope="col">Nombre</th>
               <th scope="col">EV</th>
-              <th scope="col">Agua en verano (l/día)</th>
-              <th scope="col">Agua en invierno (l/día)</th>
-              <th scope="col"><span class="sr-only">Acciones</span></th>
+              <th scope="col">Agua en verano (L/día)</th>
+              <th scope="col">Agua en invierno (L/día)</th>
+              <th scope="col"><span class="visually-hidden">Acciones</span></th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="row in categories" :key="row.category.id">
-              <td>
+              <td class="row-title">
                 <input
                   v-model="row.name"
                   type="text"
@@ -186,7 +190,7 @@ onMounted(load)
                 />
                 <code>{{ row.category.code }}</code>
               </td>
-              <td>
+              <td data-label="EV">
                 <input
                   v-model.number="row.cowEquivalent"
                   type="number"
@@ -195,7 +199,7 @@ onMounted(load)
                   :aria-label="`EV de ${row.category.name}`"
                 />
               </td>
-              <td>
+              <td data-label="Agua en verano (L/día)">
                 <input
                   v-model.number="row.summerWater"
                   type="number"
@@ -204,7 +208,7 @@ onMounted(load)
                   :aria-label="`Agua en verano de ${row.category.name}`"
                 />
               </td>
-              <td>
+              <td data-label="Agua en invierno (L/día)">
                 <input
                   v-model.number="row.winterWater"
                   type="number"
@@ -213,8 +217,10 @@ onMounted(load)
                   :aria-label="`Agua en invierno de ${row.category.name}`"
                 />
               </td>
-              <td>
-                <button type="button" @click="saveCategory(row)">Guardar</button>
+              <td class="row-actions">
+                <button type="button" class="btn" @click="saveCategory(row)">
+                  Guardar<span class="visually-hidden"> {{ row.category.name }}</span>
+                </button>
                 <p v-if="row.error" class="error" role="alert">{{ row.error }}</p>
                 <p v-if="row.status" class="saved" role="status">{{ row.status }}</p>
               </td>
@@ -223,98 +229,81 @@ onMounted(load)
         </table>
       </section>
     </template>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-.admin-page {
-  max-width: 1100px;
+.admin-card {
+  display: grid;
+  gap: 12px;
 }
 
-.subtitle,
-.hint {
-  color: var(--color-text-muted);
-}
-
-.hint {
-  margin: 0 0 12px;
-  font-size: 0.85rem;
-}
-
-.card {
-  margin-top: 16px;
-  padding: 18px;
-  overflow-x: auto;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-}
-
-.card h2 {
-  margin: 0 0 8px;
-  font-size: 1rem;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  padding: 8px;
-  border-bottom: 1px solid var(--color-border);
-  text-align: left;
-  vertical-align: top;
-}
-
-th {
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--color-text-muted);
+.admin-card h2 {
+  font-size: 1.2rem;
 }
 
 td label {
   display: block;
+  font-weight: 600;
 }
 
 code {
   display: block;
   margin-top: 2px;
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: 0.85rem;
 }
 
 input {
   width: 100%;
-  min-width: 80px;
-  padding: 6px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
+  min-width: 90px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1.5px solid var(--color-field-border);
+  border-radius: 10px;
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+  font-variant-numeric: tabular-nums;
 }
 
 .error,
 .saved {
-  margin: 4px 0 0;
-  font-size: 0.8rem;
-}
-
-.error {
-  color: var(--color-danger);
+  margin-top: 4px;
+  font-size: 0.95rem;
 }
 
 .saved {
   color: var(--color-success);
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
+/* Celular: cada fila es una tarjeta; el título va arriba y los campos debajo */
+@media (max-width: 767px) {
+  .admin-card {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .stack-table td.row-title {
+    display: block;
+  }
+
+  .stack-table td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 140px;
+    align-items: center;
+  }
+}
+
+@media (min-width: 768px) {
+  .admin-card {
+    padding: 24px;
+    overflow-x: auto;
+  }
+
+  td {
+    vertical-align: top;
+  }
 }
 </style>

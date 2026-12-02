@@ -77,7 +77,6 @@ describe('HistoryCharts', () => {
       [null, 20],
     ])
     expect(rainfall.props('data').datasets[0].data).toEqual([260, null])
-    expect(wrapper.text()).toContain('es la de la campaña anterior, de julio a junio')
   })
 
   it('avisa si el sector no tiene rodeos cargados', () => {

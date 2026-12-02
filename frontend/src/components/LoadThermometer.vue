@@ -109,61 +109,47 @@ const lineLabelAlign = computed(() => {
 </template>
 
 <style scoped>
-.load {
-  margin-top: 24px;
-}
-
 h2 {
-  margin: 0 0 8px;
-  font-size: 1rem;
+  margin-bottom: 8px;
+  font-size: 1.2rem;
 }
 
-/* Color de cada estado: lo usan la etiqueta y la barra */
-.below {
-  --status-color: var(--color-warning);
-  --status-soft: var(--color-warning-soft);
-}
-
+/* Color de la etiqueta de cada estado; el estado también va escrito */
+.below,
 .within {
-  --status-color: var(--color-primary);
-  --status-soft: var(--color-primary-soft);
+  --status-color: var(--color-text);
+  --status-soft: var(--color-hover);
 }
 
 .above {
-  --status-color: var(--color-danger);
-  --status-soft: color-mix(in srgb, var(--color-danger) 12%, var(--color-surface));
+  --status-color: var(--color-warning);
+  --status-soft: var(--color-warning-soft);
 }
 
 .chart {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 20px 24px 16px;
+  padding: 20px;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--color-surface);
-}
-
-.chart p {
-  margin: 0;
 }
 
 .label {
   color: var(--color-text-muted);
-  font-size: 0.8rem;
-  font-weight: 500;
 }
 
 .value {
-  font-size: 2rem;
-  font-weight: 600;
+  font-size: 1.8rem;
+  font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .unit {
   color: var(--color-text-muted);
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 500;
 }
 
@@ -173,7 +159,6 @@ h2 {
   gap: 8px;
   align-items: center;
   color: var(--color-text-muted);
-  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -184,7 +169,7 @@ h2 {
 
 .meter {
   position: relative;
-  height: 60px;
+  height: 64px;
   margin-top: 8px;
   font-variant-numeric: tabular-nums;
 }
@@ -194,8 +179,8 @@ h2 {
   position: absolute;
   top: 22px;
   left: 0;
-  height: 10px;
-  border-radius: 0 4px 4px 0;
+  height: 18px;
+  border-radius: 9px;
 }
 
 .track {
@@ -203,16 +188,27 @@ h2 {
   background: var(--color-border);
 }
 
+/* Barra del rodeo actual: amarilla con rombos y borde dorado */
 .fill {
-  background: var(--status-color);
+  background:
+    conic-gradient(
+        from 45deg,
+        rgb(255 255 255 / 35%) 0 25%,
+        rgb(255 255 255 / 0%) 0 50%,
+        rgb(255 255 255 / 35%) 0 75%,
+        rgb(255 255 255 / 0%) 0
+      )
+      0 0 / 12px 12px,
+    #f3d77e;
+  box-shadow: inset 0 0 0 1.5px #c9a227;
 }
 
 .line {
   position: absolute;
-  top: 15px;
-  width: 2px;
-  height: 24px;
-  margin-left: -1px;
+  top: 16px;
+  width: 3px;
+  height: 30px;
+  margin-left: -1.5px;
   background: var(--color-text);
 }
 
@@ -226,8 +222,8 @@ h2 {
 }
 
 .line-label {
-  font-size: 0.75rem;
-  font-weight: 500;
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .line-label.start {
@@ -240,12 +236,12 @@ h2 {
 
 .axis {
   position: absolute;
-  inset: 44px 0 0;
+  inset: 46px 0 0;
 }
 
 .tick {
   color: var(--color-text-muted);
-  font-size: 0.7rem;
+  font-size: 0.8rem;
 }
 
 .tick:first-child {
@@ -254,5 +250,11 @@ h2 {
 
 .tick:last-child {
   transform: translateX(-100%);
+}
+
+@media (min-width: 768px) {
+  .chart {
+    padding: 24px;
+  }
 }
 </style>

@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { requestPasswordReset, resetPassword } from '../api/auth'
 import { ApiError } from '../api/errors'
+import AuthLayout from '../components/AuthLayout.vue'
 
 const router = useRouter()
 const emailInput = ref<HTMLInputElement>()
@@ -72,114 +73,125 @@ async function submitReset() {
 </script>
 
 <template>
-  <section class="auth-form">
+  <AuthLayout>
     <h1>Recuperar contraseña</h1>
-    <p v-if="!codeSent" class="hint">
-      Escribir el correo de la cuenta. Si existe, llega un código de 6 dígitos.
-    </p>
+    <p v-if="!codeSent" class="hint">Llega un código de 6 dígitos al correo de la cuenta.</p>
 
-    <form v-if="!codeSent" @submit.prevent="sendCode">
-      <label
-        >Correo electrónico<input
-          ref="emailInput"
-          v-model.trim="email"
-          type="email"
-          autocomplete="email"
-          required
-          minlength="5"
-          maxlength="100"
-      /></label>
-      <p v-if="error" role="alert">{{ error }}</p>
-      <button :disabled="pending !== null" type="submit">
+    <form v-if="!codeSent" class="auth-form" @submit.prevent="sendCode">
+      <label class="field">
+        <span>Correo electrónico</span>
+        <span class="input-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 6h16v12H4zM4 7l8 6 8-6" />
+          </svg>
+          <input
+            ref="emailInput"
+            v-model.trim="email"
+            type="email"
+            autocomplete="email"
+            required
+            minlength="5"
+            maxlength="100"
+          />
+        </span>
+      </label>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <button class="btn btn-primary" :disabled="pending !== null" type="submit">
         {{ pending === 'send' ? 'Enviando…' : 'Enviar código' }}
       </button>
-      <button :disabled="pending !== null" type="button" @click="showCodeStep">
+      <button class="btn" :disabled="pending !== null" type="button" @click="showCodeStep">
         Ya tengo un código
       </button>
       <RouterLink to="/login" class="back-link">Volver a iniciar sesión</RouterLink>
     </form>
 
-    <form v-else @submit.prevent="submitReset">
+    <form v-else class="auth-form" @submit.prevent="submitReset">
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
-      <label
-        >Correo electrónico<input
-          ref="emailInput"
-          v-model.trim="email"
-          type="email"
-          autocomplete="username"
-          required
-          minlength="5"
-          maxlength="100"
-      /></label>
-      <label
-        >Código de 6 dígitos<input
-          v-model.trim="code"
-          type="text"
-          inputmode="numeric"
-          autocomplete="one-time-code"
-          maxlength="6"
-          required
-      /></label>
-      <label
-        >Contraseña nueva<input
-          v-model="password"
-          type="password"
-          autocomplete="new-password"
-          required
-          minlength="8"
-          maxlength="100"
-      /></label>
-      <p v-if="error" role="alert">{{ error }}</p>
-      <button :disabled="pending !== null" type="submit">
+      <label class="field">
+        <span>Correo electrónico</span>
+        <span class="input-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 6h16v12H4zM4 7l8 6 8-6" />
+          </svg>
+          <input
+            ref="emailInput"
+            v-model.trim="email"
+            type="email"
+            autocomplete="username"
+            required
+            minlength="5"
+            maxlength="100"
+          />
+        </span>
+      </label>
+      <label class="field">
+        <span>Código de 6 dígitos</span>
+        <span class="input-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M5 9h14M5 15h14M10 4l-2 16M16 4l-2 16" />
+          </svg>
+          <input
+            v-model.trim="code"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            required
+          />
+        </span>
+      </label>
+      <label class="field">
+        <span>Contraseña nueva</span>
+        <span class="input-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" />
+          </svg>
+          <input
+            v-model="password"
+            type="password"
+            autocomplete="new-password"
+            required
+            minlength="8"
+            maxlength="100"
+          />
+        </span>
+      </label>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <button class="btn btn-primary" :disabled="pending !== null" type="submit">
         {{ pending === 'reset' ? 'Guardando…' : 'Cambiar contraseña' }}
       </button>
-      <button :disabled="pending !== null" type="button" @click="sendCode">
+      <button class="btn" :disabled="pending !== null" type="button" @click="sendCode">
         {{ pending === 'send' ? 'Enviando…' : 'Enviar otro código' }}
       </button>
       <RouterLink to="/login" class="back-link">Volver a iniciar sesión</RouterLink>
     </form>
-  </section>
+  </AuthLayout>
 </template>
 
 <style scoped>
+h1 {
+  font-size: 1.5rem;
+}
+
 .auth-form {
-  max-width: 400px;
-  margin: 32px auto;
-}
-form,
-label {
-  display: grid;
-  gap: 8px;
-}
-form {
+  display: flex;
+  flex-direction: column;
   gap: 16px;
 }
-input,
-button {
-  font: inherit;
-  padding: 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  color: var(--color-text);
-  background: var(--color-surface);
+
+.field span {
+  font-weight: 600;
 }
-button {
-  cursor: pointer;
-}
-button:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-[role='alert'] {
-  color: var(--color-danger);
-}
+
 .notice {
-  margin: 0;
   color: var(--color-success);
 }
+
 .back-link {
-  justify-self: center;
-  color: var(--color-primary);
-  font-size: 0.9rem;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
 }
 </style>

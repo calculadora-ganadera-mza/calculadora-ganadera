@@ -38,6 +38,7 @@ describe('Dibujar sector', () => {
     const { wrapper, router } = await openAt('/farm/7/sectors/new')
 
     wrapper.getComponent({ name: 'UnitsMap' }).vm.$emit('draw', polygon)
+    await flushPromises()
     await wrapper.get('#unit-name').setValue(' Sector 3 ')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
@@ -48,7 +49,8 @@ describe('Dibujar sector', () => {
 
   it('pide el contorno antes de guardar y cancelar vuelve al escenario', async () => {
     const { wrapper } = await openAt('/farm/7/sectors/new')
-    await wrapper.get('#unit-name').setValue('Sector 3')
+    // El nombre se pide recién con el contorno cerrado
+    expect(wrapper.find('#unit-name').exists()).toBe(false)
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
@@ -70,6 +72,7 @@ describe('Dibujar sector', () => {
     expect(cancel.attributes('href')).toBe('/farm/7?season=11')
 
     wrapper.getComponent({ name: 'UnitsMap' }).vm.$emit('draw', polygon)
+    await flushPromises()
     await wrapper.get('#unit-name').setValue('Sector 3')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
@@ -77,9 +80,34 @@ describe('Dibujar sector', () => {
     expect(router.currentRoute.value.fullPath).toBe('/farm/7/sectors/3?season=11')
   })
 
+  it('al cerrar el contorno propone un nombre y deja volver a dibujar', async () => {
+    const { wrapper } = await openAt('/farm/7/sectors/new')
+    wrapper.getComponent({ name: 'UnitsMap' }).vm.$emit('draw', polygon)
+    await flushPromises()
+
+    expect(wrapper.get<HTMLInputElement>('#unit-name').element.value).toBe('Sector 3')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Volver a dibujar')!
+      .trigger('click')
+    expect(wrapper.find('#unit-name').exists()).toBe(false)
+    expect(wrapper.getComponent({ name: 'UnitsMap' }).props('draft')).toBeNull()
+  })
+
+  it('propone un nombre que no tenga otro sector', async () => {
+    vi.mocked(listProductionUnits).mockResolvedValue([NORTH, { ...SOUTH, name: 'Sector 3' }])
+    const { wrapper } = await openAt('/farm/7/sectors/new')
+    wrapper.getComponent({ name: 'UnitsMap' }).vm.$emit('draw', polygon)
+    await flushPromises()
+
+    expect(wrapper.get<HTMLInputElement>('#unit-name').element.value).toBe('Sector 4')
+    expect(wrapper.get('[role="status"]').text()).toContain('El contorno quedó cerrado.')
+  })
+
   it('pide el nombre antes de guardar', async () => {
     const { wrapper } = await openAt('/farm/7/sectors/new')
     wrapper.getComponent({ name: 'UnitsMap' }).vm.$emit('draw', polygon)
+    await flushPromises()
     await wrapper.get('#unit-name').setValue('   ')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
@@ -95,6 +123,7 @@ describe('Dibujar sector', () => {
     const { wrapper, router } = await openAt('/farm/7/sectors/new')
 
     wrapper.getComponent({ name: 'UnitsMap' }).vm.$emit('draw', polygon)
+    await flushPromises()
     await wrapper.get('#unit-name').setValue('Sector 3')
     await wrapper.get('form').trigger('submit')
     await flushPromises()

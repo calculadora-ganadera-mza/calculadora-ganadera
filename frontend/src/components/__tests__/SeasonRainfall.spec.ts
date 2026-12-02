@@ -12,6 +12,31 @@ beforeEach(() => {
 })
 
 describe('SeasonRainfall', () => {
+  it('en el celular muestra la lluvia con formato local y la edita con Cancelar', async () => {
+    const wrapper = mount(SeasonRainfall, {
+      props: { seasonId: 5, rainfallMm: 320.5 },
+      attachTo: document.body,
+    })
+
+    expect(wrapper.get('.summary').text()).toContain('320,5 mm')
+    await wrapper.get('.summary button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.summary').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('input').element)
+
+    await wrapper.get('input').setValue(400)
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Cancelar')!
+      .trigger('click')
+    await flushPromises()
+
+    expect(updateSeasonRainfall).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(wrapper.get('.summary button').element)
+    expect((wrapper.get('input').element as HTMLInputElement).value).toBe('320.5')
+    wrapper.unmount()
+  })
+
   it('guarda la lluvia cargada', async () => {
     const wrapper = mount(SeasonRainfall, { props: { seasonId: 5, rainfallMm: null } })
 

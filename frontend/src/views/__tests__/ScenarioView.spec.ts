@@ -37,18 +37,24 @@ async function choose(wrapper: VueWrapper, seasonId: number) {
   await flushPromises()
 }
 
+// Campaña elegida en el selector, sin la marca «(actual)»
+function seasonShown(wrapper: Awaited<ReturnType<typeof openAt>>['wrapper']) {
+  const select = wrapper.get<HTMLSelectElement>('#season-select').element
+  return select.options[select.selectedIndex]!.text.replace('(actual)', '').trim()
+}
+
 describe('Pantalla del escenario', () => {
   it('muestra el resumen, la campaña actual y la tabla de sectores', async () => {
     const { wrapper } = await openAt('/farm/7')
 
     expect(wrapper.get('h1').text()).toBe('La Aguada')
-    expect(wrapper.get('.summary').text()).toBe('Sectores 2Superficie 150 ha')
-    expect(wrapper.get('.campaign h2').text()).toBe('Campaña 2026/27 actual')
+    expect(wrapper.get('tfoot').text()).toBe('Total de 2 sectores150 ha110 ha2')
+    expect(seasonShown(wrapper)).toBe('2026/27')
     expect(wrapper.find('#rainfall-12').exists()).toBe(true)
     const rows = wrapper.findAll('tbody tr').map((row) => row.findAll('td').map((c) => c.text()))
     expect(rows).toEqual([
-      ['Potrero Norte', '100 ha', '60 ha', '2'],
-      ['Potrero Sur', '50 ha', '50 ha', '0'],
+      ['Potrero Norte', '100 ha', '60 ha', '2 aguadas'],
+      ['Potrero Sur', '50 ha', '50 ha', 'Sin aguadas'],
     ])
     expect(wrapper.get('tbody a').attributes('href')).toBe('/farm/7/sectors/1')
     const map = wrapper.getComponent({ name: 'UnitsMap' })
@@ -83,7 +89,7 @@ describe('Pantalla del escenario', () => {
     await choose(wrapper, 11)
 
     expect(router.currentRoute.value.fullPath).toBe('/farm/7?season=11')
-    expect(wrapper.get('.campaign h2').text()).toBe('Campaña 2025/26')
+    expect(seasonShown(wrapper)).toBe('2025/26')
     expect(wrapper.find('#rainfall-11').exists()).toBe(true)
     expect(wrapper.get('tbody a').attributes('href')).toBe('/farm/7/sectors/1?season=11')
     const draw = wrapper.findAll('a').find((a) => a.text() === 'Dibujar sector')!
@@ -92,11 +98,11 @@ describe('Pantalla del escenario', () => {
 
   it('toma la campaña de la dirección y, si no es del escenario, usa la actual', async () => {
     const chosen = await openAt('/farm/7?season=11')
-    expect(chosen.wrapper.get('.campaign h2').text()).toBe('Campaña 2025/26')
+    expect(seasonShown(chosen.wrapper)).toBe('2025/26')
     expect(chosen.wrapper.get<HTMLSelectElement>('#season-select').element.value).toBe('11')
 
     const unknown = await openAt('/farm/7?season=99')
-    expect(unknown.wrapper.get('.campaign h2').text()).toBe('Campaña 2026/27 actual')
+    expect(seasonShown(unknown.wrapper)).toBe('2026/27')
   })
 
   it('abre el sector tocado en el mapa con la campaña elegida', async () => {
@@ -125,7 +131,7 @@ describe('Pantalla del escenario', () => {
     expect(createSeason).toHaveBeenCalledWith(7, 2027)
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     expect(router.currentRoute.value.query.season).toBe('13')
-    expect(wrapper.get('.campaign h2').text()).toBe('Campaña 2027/28')
+    expect(seasonShown(wrapper)).toBe('2027/28')
   })
 
   it('al volver a una campaña muestra la lluvia que se guardó en ella', async () => {
@@ -197,7 +203,7 @@ describe('Pantalla del escenario', () => {
   it('muestra si es principal', async () => {
     const { wrapper } = await openAt('/farm/7')
 
-    expect(wrapper.get('.title').text()).toContain('Principal')
+    expect(wrapper.get('.subtitle').text()).toBe('Escenario principal')
   })
 
   it('permite marcar como principal un escenario que no lo es', async () => {
@@ -211,7 +217,7 @@ describe('Pantalla del escenario', () => {
     await flushPromises()
 
     expect(updateScenario).toHaveBeenCalledWith(8, { is_main: true })
-    expect(wrapper.get('.title').text()).toContain('Principal')
+    expect(wrapper.get('.subtitle').text()).toBe('Escenario principal')
     expect(wrapper.text()).not.toContain('Marcar como principal')
   })
 
@@ -238,7 +244,7 @@ describe('Pantalla del escenario', () => {
 
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Editar')!
+      .find((b) => b.text() === 'Editar nombre')!
       .trigger('click')
     const dialog = wrapper.get('[role="dialog"]')
     expect(dialog.get<HTMLInputElement>('#scenario-new-name').element.value).toBe('La Aguada')
@@ -266,7 +272,7 @@ describe('Pantalla del escenario', () => {
 
     await wrapper
       .findAll('button')
-      .find((b) => b.text() === 'Editar')!
+      .find((b) => b.text() === 'Editar nombre')!
       .trigger('click')
     await wrapper.get('#scenario-new-name').setValue('San José')
     await wrapper.get('[role="dialog"] form').trigger('submit')

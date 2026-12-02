@@ -21,10 +21,11 @@ ChartJS.register(BarElement, CategoryScale, Legend, LinearScale, LineElement, Po
 const props = defineProps<{ entries: HistoryEntry[]; labels: string[] }>()
 
 // Un color fijo por categoría, según su id: no cambia al pasar de un sector a otro
-const PALETTE = ['#3d6b35', '#2678a7', '#c47a2c', '#8a6bb0', '#b8434e', '#6b8e23']
-const WEANING_COLOR = '#2678a7'
-const REPLACEMENT_COLOR = '#c47a2c'
-const RAIN_COLOR = '#5b9bd5'
+// Vaca en el rojo de la marca; Toro, Vaquillona, Ternero y Novillo bien distintos entre sí
+const PALETTE = ['#a1362f', '#3b82c4', '#b8801a', '#2f8f6a', '#b0559a']
+const WEANING_COLOR = '#2e5b29'
+const REPLACEMENT_COLOR = '#1e5aa0'
+const RAIN_COLOR = '#1e5aa0'
 
 // Chart.js dibuja en un canvas y no lee el CSS: los colores del tema se leen al abrir
 const theme = getComputedStyle(document.documentElement)
@@ -99,7 +100,7 @@ const rainOptions: ChartOptions<'bar'> = options('mm')
 
 <template>
   <div class="charts">
-    <section class="panel chart-panel wide">
+    <section class="panel chart-panel">
       <h2>Animales por campaña</h2>
       <p v-if="!hasHerds" class="hint">Todavía no hay rodeos cargados en este sector.</p>
       <div class="chart">
@@ -125,10 +126,6 @@ const rainOptions: ChartOptions<'bar'> = options('mm')
       <div class="chart">
         <Bar :data="rainfall" :options="rainOptions" aria-label="Lluvia de cada campaña" />
       </div>
-      <p class="hint">
-        La lluvia de cada campaña es la de la campaña anterior, de julio a junio: la que se cargó
-        para calcular.
-      </p>
     </section>
   </div>
 </template>
@@ -136,36 +133,29 @@ const rainOptions: ChartOptions<'bar'> = options('mm')
 <style scoped>
 .charts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-}
-
-.wide {
-  grid-column: 1 / -1;
 }
 
 .chart-panel {
   display: grid;
+  min-width: 0;
   gap: 8px;
 }
 
 h2 {
-  margin: 0;
-  font-size: 0.95rem;
+  font-size: 1.1rem;
 }
 
 .chart {
   position: relative;
-  height: 260px;
+  height: 240px;
 }
 
-.wide .chart {
-  height: 300px;
-}
-
-@media (max-width: 800px) {
+/* Computadora: los gráficos lado a lado, tantos como entren */
+@media (min-width: 768px) {
   .charts {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 24px;
   }
 }
 </style>

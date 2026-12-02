@@ -12,29 +12,38 @@ const { isAuthenticated } = storeToRefs(useAuthStore())
 
 <template>
   <AppNav v-if="isAuthenticated" />
-  <main class="content" :class="{ 'login-content': !isAuthenticated }">
-    <EmailVerificationBanner v-if="isAuthenticated" />
-    <RouterView v-if="isAuthenticated || route.meta.public" />
-    <LoginView v-else />
+  <main v-if="isAuthenticated" class="content">
+    <!-- El encabezado de cada pantalla queda primero (order: -1) y el aviso
+         del correo, debajo -->
+    <EmailVerificationBanner />
+    <RouterView />
   </main>
+  <RouterView v-else-if="route.meta.public" />
+  <LoginView v-else />
 </template>
 
 <style scoped>
-/* Deja lugar para la barra de abajo en el celular y para el menú en la computadora */
+/* Celular: deja lugar para la barra de abajo. Computadora: para el menú */
 .content {
-  padding: 16px 16px calc(80px + env(safe-area-inset-bottom));
-  max-width: 1100px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100vh;
+  padding: 0 16px calc(var(--nav-height) + 24px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 768px) {
   .content {
+    gap: 24px;
+    max-width: calc(var(--sidebar-width) + 1200px);
     margin-left: var(--sidebar-width);
-    padding: 32px;
+    padding: 24px 24px 40px;
   }
 }
 
-.content.login-content {
-  margin: 0 auto;
-  padding: 32px 16px;
+@media (min-width: 1100px) {
+  .content {
+    padding: 28px 48px 40px;
+  }
 }
 </style>

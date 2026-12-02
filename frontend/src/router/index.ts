@@ -96,6 +96,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Seguimiento' },
   },
   {
+    path: '/account',
+    name: 'account',
+    component: () => import('../views/AccountView.vue'),
+    meta: { title: 'Cuenta' },
+  },
+  {
     path: '/admin',
     name: 'admin',
     component: () => import('../views/AdminView.vue'),

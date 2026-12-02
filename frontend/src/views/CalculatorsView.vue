@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '@/components/PageHeader.vue'
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
@@ -8,7 +9,7 @@ import {
 } from '@/api/carryingCapacity'
 import { ApiError } from '@/api/errors'
 import AppModal from '@/components/AppModal.vue'
-import { oneDecimal, upToOneDecimal } from '@/utils/format'
+import { formatDateTime, formatDay, oneDecimal, upToOneDecimal } from '@/utils/format'
 import { seasonName } from '@/utils/season'
 
 const history = ref<CarryingCapacityCalculationSummary[]>([])
@@ -17,11 +18,6 @@ const error = ref('')
 const pendingDelete = ref<CarryingCapacityCalculationSummary | null>(null)
 const deletingId = ref<number | null>(null)
 const deleteError = ref('')
-
-const dateTimeFormat = new Intl.DateTimeFormat('es-AR', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-})
 
 function itemContext(item: CarryingCapacityCalculationSummary): string {
   const season = seasonName(item.season_start_date, item.season_end_date)
@@ -72,86 +68,100 @@ onMounted(loadHistory)
 </script>
 
 <template>
-  <section class="calculators-page">
-    <h1>Calculadoras</h1>
-    <article class="card">
+  <div class="page">
+    <PageHeader title="Calculadoras" />
+    <article class="panel calculator-card">
       <div>
         <h2>Receptividad</h2>
-        <p>Cuántos animales soporta un sector según su pasto.</p>
+        <p>Cuántos animales soporta un sector.</p>
       </div>
-      <RouterLink class="button" :to="{ name: 'carrying-capacity' }">
+      <RouterLink class="btn btn-primary" :to="{ name: 'carrying-capacity' }">
         Calcular receptividad
       </RouterLink>
     </article>
 
-    <section class="history" aria-labelledby="history-heading">
+    <section class="panel history" aria-labelledby="history-heading">
       <h2 id="history-heading">Cálculos guardados</h2>
-      <p v-if="loading" class="hint">Cargando cálculos guardados…</p>
-      <div v-else-if="error" class="error-box" role="alert">
+      <p v-if="loading" class="hint pad">Cargando cálculos guardados…</p>
+      <div v-else-if="error" class="pad" role="alert">
         <p class="error">{{ error }}</p>
         <button class="btn" type="button" @click="loadHistory">Reintentar</button>
       </div>
-      <p v-else-if="!history.length" class="hint">
+      <p v-else-if="!history.length" class="hint pad">
         Todavía no hay cálculos de receptividad guardados.
       </p>
       <template v-else>
-        <p v-if="deleteError && !pendingDelete" class="error" role="alert">{{ deleteError }}</p>
-        <ul class="history-list">
-          <li v-for="item in history" :key="item.id" class="history-item">
-            <div class="history-main">
-              <div class="history-title">
-                <strong>{{ item.production_unit_name }}</strong>
-                <span class="muted">{{ item.scenario_name }}</span>
-                <span class="muted">
-                  Campaña {{ seasonName(item.season_start_date, item.season_end_date) }}
+        <p v-if="deleteError && !pendingDelete" class="error pad" role="alert">
+          {{ deleteError }}
+        </p>
+        <table class="data-table history-table">
+          <thead>
+            <tr>
+              <th scope="col">Sector</th>
+              <th scope="col">Campaña</th>
+              <th scope="col">Tipo</th>
+              <th scope="col" class="number">Rodeo máximo</th>
+              <th scope="col" class="number">Receptividad</th>
+              <th scope="col" class="number">Lluvia</th>
+              <th scope="col">Guardado</th>
+              <th scope="col"><span class="visually-hidden">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in history" :key="item.id" class="history-item">
+              <td class="name">
+                <RouterLink
+                  class="row-link"
+                  :to="{
+                    name: 'carrying-capacity-saved',
+                    params: { calculationId: item.id },
+                  }"
+                >
+                  {{ item.production_unit_name }}
+                  <span class="visually-hidden">: ver cálculo de {{ itemContext(item) }}</span>
+                </RouterLink>
+                <span class="hint">{{ item.scenario_name }}</span>
+                <span class="hint mobile-only">
+                  {{
+                    item.kind === 'result' ? 'Resultado de la campaña' : 'Simulación de la campaña'
+                  }}
+                  {{ seasonName(item.season_start_date, item.season_end_date) }}
                 </span>
-                <span class="tag" :class="{ result: item.kind === 'result' }">
+              </td>
+              <td class="desktop-cell">
+                Campaña {{ seasonName(item.season_start_date, item.season_end_date) }}
+              </td>
+              <td class="desktop-cell">
+                <span class="tag">
                   {{ item.kind === 'result' ? 'Resultado de la campaña' : 'Simulación' }}
                 </span>
-              </div>
-              <dl class="history-meta">
-                <div>
-                  <dt>Guardado</dt>
-                  <dd>{{ dateTimeFormat.format(new Date(item.created_at)) }}</dd>
-                </div>
-                <div>
-                  <dt>Rodeo máximo</dt>
-                  <dd>{{ oneDecimal.format(item.max_herd_cow_equivalents) }} EV</dd>
-                </div>
-                <div>
-                  <dt>Receptividad</dt>
-                  <dd>
-                    {{ oneDecimal.format(item.carrying_capacity_ha_per_cow_equivalent) }} ha/EV
-                  </dd>
-                </div>
-                <div>
-                  <dt>Lluvia</dt>
-                  <dd>{{ upToOneDecimal.format(item.rainfall_mm) }} mm</dd>
-                </div>
-              </dl>
-            </div>
-            <div class="history-actions">
-              <RouterLink
-                class="btn"
-                :to="{
-                  name: 'carrying-capacity-saved',
-                  params: { calculationId: item.id },
-                }"
-              >
-                Ver <span class="visually-hidden">cálculo de {{ itemContext(item) }}</span>
-              </RouterLink>
-              <button
-                class="text-button danger delete-action"
-                type="button"
-                :disabled="deletingId !== null"
-                @click="askDelete(item)"
-              >
-                {{ deletingId === item.id ? 'Borrando…' : 'Borrar' }}
-                <span class="visually-hidden">cálculo de {{ itemContext(item) }}</span>
-              </button>
-            </div>
-          </li>
-        </ul>
+              </td>
+              <td class="number desktop-cell">
+                {{ oneDecimal.format(item.max_herd_cow_equivalents) }} EV
+              </td>
+              <td class="number desktop-cell">
+                {{ oneDecimal.format(item.carrying_capacity_ha_per_cow_equivalent) }} ha/EV
+              </td>
+              <td class="number desktop-cell">{{ upToOneDecimal.format(item.rainfall_mm) }} mm</td>
+              <td class="desktop-cell">
+                <time :datetime="item.created_at" :title="formatDateTime(item.created_at)">
+                  {{ formatDay(item.created_at) }}
+                </time>
+              </td>
+              <td class="row-actions">
+                <button
+                  class="text-button danger"
+                  type="button"
+                  :disabled="deletingId !== null"
+                  @click="askDelete(item)"
+                >
+                  {{ deletingId === item.id ? 'Borrando…' : 'Borrar' }}
+                  <span class="visually-hidden">cálculo de {{ itemContext(item) }}</span>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </template>
     </section>
 
@@ -179,127 +189,163 @@ onMounted(loadHistory)
         </button>
       </div>
     </AppModal>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-.calculators-page {
-  max-width: 1100px;
-}
-.card {
+.calculator-card {
   display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 20px 24px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
+  flex-direction: column;
+  gap: 12px;
 }
-.card h2 {
-  margin: 0;
+
+.calculator-card h2 {
+  font-size: 1.25rem;
+}
+
+.calculator-card p {
   font-size: 1.05rem;
 }
-.card p {
-  margin: 4px 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
+
+.history {
+  padding: 0;
+  overflow: hidden;
 }
-.button {
-  display: inline-flex;
+
+.history h2 {
+  padding: 18px 20px 12px;
+}
+
+.pad {
+  padding: 0 20px 16px;
+}
+
+/* Celular: una fila por cálculo, que se toca entera para abrirlo */
+.history-table thead,
+.desktop-cell {
+  display: none;
+}
+
+.history-table tbody tr {
+  position: relative;
+  display: flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 8px;
-  background: var(--color-primary);
-  color: var(--color-surface);
+  gap: 12px;
+  min-height: 76px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--color-border);
+}
+
+.history-table td {
+  padding: 0;
+  border: 0;
+}
+
+.history-table .name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row-link {
+  color: var(--color-text);
+  font-size: 1.1rem;
+  font-weight: 700;
   text-decoration: none;
 }
-.history {
-  margin-top: 24px;
+
+.row-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
-.history h2 {
-  margin: 0 0 12px;
-  font-size: 1rem;
+
+/* «Borrar» queda por encima del enlace de la fila */
+.row-actions {
+  position: relative;
+  z-index: 1;
 }
-.error-box {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-.history-list {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.history-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 16px;
-  padding: 14px 18px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-}
-.history-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-}
-.muted {
-  color: var(--color-text-muted);
-}
-.tag.result {
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-}
-.history-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 6px 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-}
-.history-meta > div {
-  display: flex;
-  gap: 4px;
-}
-.history-meta dd {
-  margin: 0;
-  color: var(--color-text);
-}
-.history-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.history-actions .btn,
-.delete-action {
+
+.row-actions .text-button {
   min-height: 44px;
 }
-.delete-action {
-  padding: 0 8px;
-}
-.modal-error {
-  margin-bottom: 12px;
-}
+
 .modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 16px;
 }
+
 .danger-button {
   border-color: var(--color-danger);
-  color: var(--color-danger);
+  background: var(--color-danger);
+  color: #fff;
+}
+
+@media (min-width: 768px) {
+  .calculator-card {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .history {
+    padding: 24px;
+  }
+
+  .history h2 {
+    padding: 0 0 12px;
+    font-size: 1.25rem;
+  }
+
+  .pad {
+    padding: 0;
+  }
+
+  .history-table thead {
+    display: table-header-group;
+  }
+
+  .history-table tbody tr {
+    display: table-row;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .history-table td {
+    height: 58px;
+    padding: 10px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .history-table .name {
+    display: table-cell;
+  }
+
+  .history-table .name .hint {
+    display: block;
+    font-size: 0.9rem;
+  }
+
+  .desktop-cell {
+    display: table-cell;
+  }
+
+  .row-link {
+    font-size: 1rem;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
+  .row-link::after {
+    display: none;
+  }
+
+  .row-actions {
+    text-align: right;
+  }
 }
 </style>

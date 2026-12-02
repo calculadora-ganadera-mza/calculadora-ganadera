@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { AuthError, login, register } from '../api/auth'
+import AuthLayout from '../components/AuthLayout.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -12,6 +13,8 @@ const creating = ref(false)
 const busy = ref(false)
 const error = ref('')
 const resetNotice = ref(route.query.reset === '1')
+// Muestra la contraseña escrita, para revisarla
+const showPassword = ref(false)
 
 watch(
   () => route.query.reset,
@@ -76,94 +79,146 @@ async function submit() {
 </script>
 
 <template>
-  <section class="auth-form">
+  <AuthLayout>
     <h1>{{ creating ? 'Crear cuenta' : 'Iniciar sesión' }}</h1>
-    <form @submit.prevent="submit">
-      <p v-if="!creating && resetNotice" class="notice" role="status">
+    <form class="auth-form" @submit.prevent="submit">
+      <p v-if="!creating && resetNotice" class="success" role="status">
         La contraseña se actualizó. Ya se puede ingresar con la nueva.
       </p>
-      <template v-if="creating">
-        <label
-          >Nombre y apellido<input
+      <div v-if="creating" class="field">
+        <label for="login-name">Nombre y apellido</label>
+        <div class="input-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />
+          </svg>
+          <input
+            id="login-name"
             v-model="name"
             autocomplete="name"
             required
             minlength="2"
             maxlength="50"
-        /></label>
-      </template>
-      <label
-        >Correo electrónico<input v-model="email" type="email" autocomplete="username" required
-      /></label>
-      <label
-        >Contraseña<input
-          v-model="password"
-          type="password"
-          :autocomplete="creating ? 'new-password' : 'current-password'"
-          required
-          minlength="8"
-          maxlength="100"
-          :aria-describedby="creating ? 'password-hint' : undefined"
-      /></label>
-      <p v-if="creating" id="password-hint" class="hint">Mínimo 8 caracteres.</p>
-      <p v-if="error" role="alert">{{ error }}</p>
-      <button :disabled="busy" type="submit">
+          />
+        </div>
+      </div>
+      <div class="field">
+        <label for="login-email">Correo electrónico</label>
+        <div class="input-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M4 6h16v12H4zM4 7l8 6 8-6" />
+          </svg>
+          <input id="login-email" v-model="email" type="email" autocomplete="username" required />
+        </div>
+      </div>
+      <div class="field">
+        <div class="label-row">
+          <label for="login-password">Contraseña</label>
+          <RouterLink v-if="!creating" to="/forgot-password" class="forgot-link">
+            Olvidé mi contraseña
+          </RouterLink>
+        </div>
+        <div class="input-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" />
+          </svg>
+          <input
+            id="login-password"
+            v-model="password"
+            :type="showPassword ? 'text' : 'password'"
+            :autocomplete="creating ? 'new-password' : 'current-password'"
+            required
+            minlength="8"
+            maxlength="100"
+            :aria-describedby="creating ? 'password-hint' : undefined"
+          />
+          <button
+            type="button"
+            class="show-password"
+            :aria-pressed="showPassword"
+            @click="showPassword = !showPassword"
+          >
+            {{ showPassword ? 'Ocultar' : 'Mostrar' }}
+          </button>
+        </div>
+        <p v-if="creating" id="password-hint" class="hint">Mínimo 8 caracteres.</p>
+      </div>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <button class="btn btn-primary" :disabled="busy" type="submit">
         {{ busy ? 'Un momento…' : creating ? 'Crear cuenta' : 'Ingresar' }}
       </button>
-      <button :disabled="busy" type="button" @click="toggleMode">
-        {{ creating ? 'Ya tengo cuenta' : 'Crear una cuenta' }}
-      </button>
-      <RouterLink v-if="!creating" to="/forgot-password" class="forgot-link">
-        Olvidé mi contraseña
-      </RouterLink>
     </form>
-  </section>
+    <template #after>
+      <div class="switch-mode">
+        <p class="hint">{{ creating ? '¿Ya tiene una cuenta?' : '¿Es la primera vez?' }}</p>
+        <button class="btn" :disabled="busy" type="button" @click="toggleMode">
+          {{ creating ? 'Ya tengo cuenta' : 'Crear una cuenta' }}
+        </button>
+      </div>
+    </template>
+  </AuthLayout>
 </template>
 
 <style scoped>
+h1 {
+  font-size: 1.5rem;
+}
+
 .auth-form {
-  max-width: 400px;
-  margin: 32px auto;
-}
-form,
-label {
-  display: grid;
-  gap: 8px;
-}
-form {
+  display: flex;
+  flex-direction: column;
   gap: 16px;
 }
-input,
-button {
-  font: inherit;
-  padding: 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  color: var(--color-text);
-  background: var(--color-surface);
+
+.label-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
 }
-button {
+
+.forgot-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.show-password {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
   cursor: pointer;
 }
-button:disabled {
-  opacity: 0.6;
-  cursor: wait;
+
+.btn-primary {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 4px;
 }
-[role='alert'] {
-  color: var(--color-danger);
-}
-.notice {
-  margin: 0;
+
+.success {
   color: var(--color-success);
 }
-.hint {
-  margin: -8px 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
+
+.switch-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
 }
-.forgot-link {
-  justify-self: center;
-  color: var(--color-primary);
-  font-size: 0.9rem;
+
+@media (min-width: 768px) {
+  .switch-mode {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+  }
 }
 </style>

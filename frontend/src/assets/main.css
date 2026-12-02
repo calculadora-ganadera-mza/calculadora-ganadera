@@ -1,35 +1,53 @@
 /* Colores y medidas comunes de la app */
 :root {
-  --color-primary: #3d6b35;
-  --color-primary-soft: #e3ecdf;
-  --color-background: #f7f5f0;
+  --color-brand: #a1362f;
+  /* El rojo como color de texto: en modo oscuro va más claro para que se lea */
+  --color-brand-text: #a1362f;
+  --color-brand-soft: #f2ebe5;
+  --color-on-brand: #ffffff;
+  --color-on-brand-muted: #f6dad6;
+  --color-primary: #2f3032;
+  --color-on-primary: #ffffff;
+  --color-background: #f5f3ec;
   --color-surface: #ffffff;
-  --color-text: #24221f;
-  --color-text-muted: #6b665d;
-  --color-border: #ddd8cd;
-  --color-hover: #efece5;
-  --color-success: #2e7d32;
-  --color-danger: #c62828;
-  --color-warning: #6b4e12;
-  --color-warning-soft: #f5ecd6;
-  --sidebar-width: 240px;
+  --color-text: #1b1a17;
+  --color-text-muted: #55524a;
+  --color-border: #e2ded3;
+  --color-border-strong: #d8d3c7;
+  --color-field-border: #8c877b;
+  --color-hover: #ece9e1;
+  --color-success: #2e6b34;
+  --color-danger: #a31f1f;
+  --color-warning: #7a5600;
+  --color-warning-soft: #fbf1d2;
+  --color-warning-border: #ead58f;
+  --sidebar-width: 248px;
+  --header-height: 64px;
+  --nav-height: 72px;
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-primary: #8fc283;
-    --color-primary-soft: #2c3b28;
-    --color-background: #181a17;
-    --color-surface: #222520;
+    --color-brand: #8e3029;
+    --color-brand-text: #f2a49b;
+    --color-brand-soft: #3a2422;
+    --color-on-brand-muted: #f1cfca;
+    --color-primary: #ece9e2;
+    --color-on-primary: #1b1a17;
+    --color-background: #181715;
+    --color-surface: #23211e;
     --color-text: #ece9e2;
-    --color-text-muted: #a8a397;
-    --color-border: #3a3d36;
-    --color-hover: #2b2e28;
-    --color-success: #66bb6a;
-    --color-danger: #ef5350;
+    --color-text-muted: #b3ada1;
+    --color-border: #3a3732;
+    --color-border-strong: #4a463f;
+    --color-field-border: #8c877b;
+    --color-hover: #2e2b27;
+    --color-success: #7cc283;
+    --color-danger: #f08a80;
     --color-warning: #e8c77a;
     --color-warning-soft: #3a3020;
+    --color-warning-border: #6b5a2c;
   }
 }
 
@@ -45,50 +63,89 @@ body {
   background: var(--color-background);
   color: var(--color-text);
   font-family:
+    Inter,
     system-ui,
     -apple-system,
     'Segoe UI',
     Roboto,
     sans-serif;
-  line-height: 1.5;
+  font-size: 16px;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
 
-h1 {
-  margin: 0 0 8px;
-  font-size: 1.5rem;
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: 1.2rem;
+}
+
+h3 {
+  font-size: 1.05rem;
 }
 
 p {
-  margin: 0 0 12px;
+  margin: 0;
 }
 
-/* Piezas comunes de las pantallas de Mi campo */
+a {
+  color: var(--color-primary);
+}
+
+/* Raíz de cada pantalla: sus bloques quedan uno debajo del otro, con el mismo
+   espacio, y el encabezado puede subir por encima del aviso del correo */
+.page {
+  display: contents;
+}
+
+/* Botones: 48 px de alto como mínimo para tocarlos con facilidad */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1.5px solid var(--color-field-border);
+  border-radius: 10px;
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--color-hover);
 }
 
 .btn-primary {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: var(--color-surface);
-  font-weight: 600;
+  color: var(--color-on-primary);
+}
+
+.btn-primary:hover {
+  background: var(--color-primary);
+  filter: brightness(1.15);
+}
+
+.btn-danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
 }
 
 .btn:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: default;
 }
 
@@ -98,8 +155,9 @@ p {
   background: none;
   color: var(--color-primary);
   font: inherit;
-  font-size: 0.85rem;
+  font-weight: 600;
   text-decoration: underline;
+  text-underline-offset: 4px;
   cursor: pointer;
 }
 
@@ -107,37 +165,49 @@ p {
   color: var(--color-danger);
 }
 
+/* Tarjeta: el bloque blanco que agrupa una parte de la pantalla */
 .panel {
-  padding: 18px;
+  padding: 20px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 11px;
+  border-radius: 16px;
+}
+
+@media (min-width: 768px) {
+  .panel {
+    padding: 24px;
+  }
+}
+
+/* Tarjeta destacada, como el rodeo máximo */
+.panel.main-value {
+  border: 3px solid var(--color-text);
 }
 
 .data-table {
   width: 100%;
   border-collapse: collapse;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 11px;
-  font-size: 0.9rem;
+  font-size: 1rem;
 }
 
 .data-table th,
 .data-table td {
-  padding: 12px 16px;
+  padding: 12px 10px;
   border-bottom: 1px solid var(--color-border);
   text-align: left;
 }
 
 .data-table th {
+  border-bottom: 1.5px solid var(--color-border-strong);
   color: var(--color-text-muted);
-  font-size: 0.8rem;
-  font-weight: 400;
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 
 .data-table .number {
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .data-table tr:last-child td {
@@ -155,6 +225,7 @@ p {
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
@@ -163,24 +234,111 @@ p {
 }
 
 .field input,
-.field select {
-  padding: 9px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
+.field select,
+.field textarea {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--color-field-border);
+  border-radius: 10px;
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.field input[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+/* Casillas grandes, con el texto al lado */
+.check {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-height: 48px;
+}
+
+.check input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--color-brand);
 }
 
 .hint {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font-size: 1rem;
 }
 
 .error {
   margin: 0;
   color: var(--color-danger);
+}
+
+/* Aviso: siempre con ícono o texto, no solo con el color */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: 14px;
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+/* Pestañas: pocos grupos que no hace falta ver a la vez */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.tabs button {
+  flex: 1;
+  min-height: 52px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected='true'] {
+  border-bottom-color: var(--color-brand-text);
+  color: var(--color-brand-text);
+}
+
+/* Control segmentado: cambia la vista de un mismo contenido */
+.segmented {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--color-hover);
+}
+
+.segmented button {
+  flex: 1;
+  min-height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
 }
 
 /* Término con explicación: el texto de ayuda aparece al pasar el mouse o al
@@ -197,7 +355,7 @@ p {
   background: none;
   color: var(--color-text-muted);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   font-weight: 500;
   cursor: help;
 }
@@ -205,8 +363,8 @@ p {
 /* Término que hace de título de una sección */
 .term.heading button {
   color: var(--color-text);
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.1rem;
+  font-weight: 700;
 }
 
 .tip {
@@ -215,12 +373,12 @@ p {
   top: calc(100% + 8px);
   left: 0;
   z-index: 5;
-  width: 250px;
+  width: 260px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--color-text);
   color: var(--color-background);
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   font-weight: 400;
   line-height: 1.45;
 }
@@ -230,13 +388,16 @@ p {
   display: block;
 }
 
-/* Etiqueta corta junto a un valor */
+/* Etiqueta corta junto a un valor: muestra un estado y no se puede tocar */
 .tag {
-  padding: 2px 6px;
-  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
   background: var(--color-hover);
   color: var(--color-text);
-  font-size: 0.75rem;
+  font-size: 0.9rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -260,9 +421,8 @@ p {
 .data-list {
   margin: 0;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--color-surface);
-  font-size: 0.9rem;
 }
 
 .data-list > div {
@@ -270,7 +430,8 @@ p {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 4px 16px;
   align-items: baseline;
-  padding: 11px 16px;
+  min-height: 52px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -284,13 +445,13 @@ p {
 
 .data-list dd {
   margin: 0;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .data-list a {
   color: var(--color-primary);
-  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 /* Varios valores en un mismo dato, como las categorías del rodeo */
@@ -321,4 +482,142 @@ p {
     grid-column: 2;
     align-self: center;
   }
+}
+
+/* Unidad al lado de un valor, más chica y en gris */
+.unit {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+  font-weight: 500;
+}
+
+/* Fila de una lista que se toca entera para abrir algo */
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.list-row:first-child {
+  border-top: 0;
+}
+
+.list-row:hover {
+  background: var(--color-hover);
+}
+
+/* Tabla que en el celular pasa a una tarjeta por fila: cada celda muestra su
+   título (data-label) al costado del valor */
+@media (max-width: 767px) {
+  .stack-table,
+  .stack-table tbody {
+    display: grid;
+    gap: 16px;
+    border: 0;
+    background: none;
+  }
+
+  .stack-table thead {
+    display: none;
+  }
+
+  .stack-table tr {
+    display: grid;
+    padding: 8px 20px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-surface);
+  }
+
+  .stack-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--color-text-muted);
+  }
+
+  .stack-table td.number {
+    font-weight: 700;
+  }
+
+  .stack-table td:last-child {
+    border-bottom: 0;
+  }
+
+  .stack-table td:empty {
+    display: none;
+  }
+
+  .stack-table td.row-title {
+    font-size: 1.1rem;
+  }
+
+  .stack-table td.row-actions {
+    display: grid;
+    padding-top: 12px;
+  }
+}
+
+/* Partes que se ven solo en el celular o solo en la computadora */
+@media (max-width: 767px) {
+  .desktop-only {
+    display: none !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .mobile-only {
+    display: none !important;
+  }
+}
+
+/* Campo con ícono adelante: el borde es del contenedor */
+.input-icon {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1.5px solid var(--color-field-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.input-icon:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.input-icon svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.field .input-icon input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 1.05rem;
 }

@@ -2,8 +2,10 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AddSeason from '@/components/AddSeason.vue'
+import ActionsMenu from '@/components/ActionsMenu.vue'
 import AppModal from '@/components/AppModal.vue'
 import FarmBreadcrumb from '@/components/FarmBreadcrumb.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import SeasonRainfall from '@/components/SeasonRainfall.vue'
 import UnitsMap from '@/components/UnitsMap.vue'
 import { ApiError } from '@/api/errors'
@@ -28,6 +30,8 @@ const renaming = ref(false)
 const newName = ref('')
 const renameError = ref('')
 const savingName = ref(false)
+// Celular: el mapa o la lista de sectores, de a uno
+const view = ref<'map' | 'sectors'>('map')
 let loadVersion = 0
 
 // La campaña elegida sale de la dirección (?season=); sin una válida, la actual
@@ -59,6 +63,17 @@ const newestFirst = computed(() => [...seasons.value].reverse())
 const totalArea = computed(() =>
   (data.value?.units ?? []).reduce((total, unit) => total + unit.area_ha, 0),
 )
+
+const totalUsableArea = computed(() =>
+  (data.value?.units ?? []).reduce((total, unit) => total + unit.usable_area_ha, 0),
+)
+
+// Cantidad de aguadas en palabras, para la lista del celular
+function waterPointText(unitId: number): string {
+  const count = waterPointCount(unitId)
+  if (count === 0) return 'Sin aguadas'
+  return count === 1 ? '1 aguada' : `${count} aguadas`
+}
 
 function waterPointCount(unitId: number): number {
   return (data.value?.waterPoints ?? []).filter((point) => point.production_unit_id === unitId)
@@ -163,78 +178,57 @@ watch(() => route.params.scenarioId, load, { immediate: true })
 </script>
 
 <template>
-  <section class="scenario-page">
-    <FarmBreadcrumb :steps="[{ label: data?.scenario.name ?? 'Escenario' }]" />
-    <p v-if="loading">Cargando escenario…</p>
+  <div class="page">
+    <PageHeader
+      :title="data?.scenario.name ?? 'Escenario'"
+      :back="{ name: 'scenarios' }"
+      back-label="Volver a Mi campo"
+    >
+      <template v-if="data" #subtitle>
+        <span>{{ data.scenario.is_main ? 'Escenario principal' : 'Escenario' }}</span>
+      </template>
+      <template v-if="data" #actions>
+        <ActionsMenu :collapsible="!data.scenario.is_main">
+          <button type="button" class="btn" @click="openRename">Editar nombre</button>
+          <button
+            v-if="!data.scenario.is_main"
+            type="button"
+            class="btn"
+            :disabled="markingMain"
+            @click="markAsMain"
+          >
+            {{ markingMain ? 'Guardando…' : 'Marcar como principal' }}
+          </button>
+        </ActionsMenu>
+      </template>
+    </PageHeader>
+    <FarmBreadcrumb class="desktop-only" :steps="[{ label: data?.scenario.name ?? 'Escenario' }]" />
+    <p v-if="loading" class="hint" role="status">Cargando escenario…</p>
     <p v-else-if="missing" class="error" role="alert">{{ missing }}</p>
-    <div v-else-if="error" role="alert">
+    <div v-else-if="error" class="panel" role="alert">
       <p class="error">{{ error }}</p>
       <button type="button" class="btn" @click="load">Reintentar</button>
     </div>
     <template v-else-if="data">
-      <header class="heading">
-        <div>
-          <div class="title">
-            <h1>{{ data.scenario.name }}</h1>
-            <span v-if="data.scenario.is_main" class="badge">Principal</span>
-            <button
-              v-else
-              type="button"
-              class="text-button"
-              :disabled="markingMain"
-              @click="markAsMain"
-            >
-              {{ markingMain ? 'Guardando…' : 'Marcar como principal' }}
-            </button>
-            <button type="button" class="text-button" @click="openRename">Editar</button>
-          </div>
-          <p v-if="mainError" class="error" role="alert">{{ mainError }}</p>
-          <p class="summary">
-            <span
-              >Sectores <strong>{{ data.units.length }}</strong></span
-            >
-            <span
-              >Superficie <strong>{{ hectares(totalArea) }} ha</strong></span
-            >
-          </p>
-        </div>
-        <div class="season-bar">
-          <template v-if="seasons.length">
-            <label for="season-select">Campaña</label>
-            <select id="season-select" v-model="selectedId">
-              <option v-for="season in newestFirst" :key="season.id" :value="season.id">
-                {{ seasonName(season.start_date, season.end_date) }}
-                {{ season.is_current ? '(actual)' : '' }}
-              </option>
-            </select>
-          </template>
-          <button type="button" class="btn" @click="addingSeason = true">Nueva campaña</button>
-        </div>
-      </header>
+      <p v-if="mainError" class="error" role="alert">{{ mainError }}</p>
 
+      <!-- Celular: campaña, control y mapa, uno debajo del otro. Computadora:
+           el mapa y la campaña lado a lado -->
       <div class="overview">
-        <div class="map-box panel">
-          <UnitsMap
-            :units="data.units"
-            :draft="null"
-            :editing-id="null"
-            :water-points="data.waterPoints"
-            read-only
-            show-labels
-            @select-unit="openSector"
-          />
-          <div v-if="hasCoverage || data.waterPoints.length" class="map-legend">
-            <span v-if="hasCoverage"><i class="coverage-key"></i>Superficie aprovechable</span>
-            <span v-if="data.waterPoints.length"><i class="water-key"></i>Aguada</span>
+        <section class="panel campaign" aria-label="Campaña elegida">
+          <div class="season-row">
+            <div v-if="seasons.length" class="field grow">
+              <label for="season-select">Campaña</label>
+              <select id="season-select" v-model="selectedId">
+                <option v-for="season in newestFirst" :key="season.id" :value="season.id">
+                  {{ seasonName(season.start_date, season.end_date) }}
+                  {{ season.is_current ? '(actual)' : '' }}
+                </option>
+              </select>
+            </div>
+            <button type="button" class="btn" @click="addingSeason = true">Nueva campaña</button>
           </div>
-        </div>
-
-        <section class="campaign panel" aria-label="Campaña elegida">
           <template v-if="selected">
-            <h2>
-              Campaña {{ seasonName(selected.start_date, selected.end_date) }}
-              <span v-if="selected.is_current" class="badge">actual</span>
-            </h2>
             <p class="hint">
               Del {{ formatDate(selected.start_date) }} al {{ formatDate(selected.end_date) }}
             </p>
@@ -248,35 +242,58 @@ watch(() => route.params.scenarioId, load, { immediate: true })
           </template>
           <p v-else class="hint">El escenario todavía no tiene campañas.</p>
         </section>
+
+        <div class="segmented mobile-only" role="group" aria-label="Qué ver del escenario">
+          <button type="button" :aria-pressed="view === 'map'" @click="view = 'map'">Mapa</button>
+          <button type="button" :aria-pressed="view === 'sectors'" @click="view = 'sectors'">
+            Sectores ({{ data.units.length }})
+          </button>
+        </div>
+
+        <section
+          class="map-box panel"
+          :class="{ 'hidden-mobile': view !== 'map' }"
+          aria-label="Mapa del escenario"
+        >
+          <UnitsMap
+            :units="data.units"
+            :draft="null"
+            :editing-id="null"
+            :water-points="data.waterPoints"
+            read-only
+            show-labels
+            @select-unit="openSector"
+          />
+          <ul v-if="hasCoverage || data.waterPoints.length" class="map-legend">
+            <li v-if="data.waterPoints.length"><i class="water-key"></i>Aguada</li>
+            <li v-if="hasCoverage"><i class="coverage-key"></i>Superficie aprovechable</li>
+            <li class="hint desktop-only">Tocar un sector para abrirlo</li>
+          </ul>
+        </section>
       </div>
 
-      <div class="section-heading">
-        <h2>Sectores</h2>
-        <RouterLink
-          class="btn"
-          :to="{
-            name: 'new-sector',
-            params: { scenarioId: data.scenario.id },
-            query: keepSeason(route.query),
-          }"
-        >
-          Dibujar sector
-        </RouterLink>
-      </div>
-      <div v-if="data.units.length" class="table-wrap">
-        <table class="data-table">
+      <section
+        class="panel sectors"
+        :class="{ 'hidden-mobile': view !== 'sectors' }"
+        aria-labelledby="sectors-heading"
+      >
+        <div class="section-heading">
+          <h2 id="sectors-heading">Sectores</h2>
+        </div>
+        <table v-if="data.units.length" class="data-table sector-table">
           <thead>
             <tr>
-              <th>Sector</th>
-              <th class="number">Superficie</th>
-              <th class="number">Aprovechable</th>
-              <th class="number">Aguadas</th>
+              <th scope="col">Sector</th>
+              <th scope="col" class="number">Superficie</th>
+              <th scope="col" class="number">Aprovechable</th>
+              <th scope="col">Aguadas</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="unit in data.units" :key="unit.id">
-              <td>
+              <td class="name">
                 <RouterLink
+                  class="row-link"
                   :to="{
                     name: 'sector',
                     params: { scenarioId: data.scenario.id, unitId: unit.id },
@@ -286,14 +303,33 @@ watch(() => route.params.scenarioId, load, { immediate: true })
                   {{ unit.name }}
                 </RouterLink>
               </td>
-              <td class="number">{{ hectares(unit.area_ha) }} ha</td>
-              <td class="number">{{ hectares(unit.usable_area_ha) }} ha</td>
-              <td class="number">{{ waterPointCount(unit.id) }}</td>
+              <td class="number area">{{ hectares(unit.area_ha) }} ha</td>
+              <td class="number desktop-cell">{{ hectares(unit.usable_area_ha) }} ha</td>
+              <td class="number water-count">{{ waterPointText(unit.id) }}</td>
             </tr>
           </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total de {{ data.units.length }} sectores</th>
+              <td class="number area">{{ hectares(totalArea) }} ha</td>
+              <td class="number desktop-cell">{{ hectares(totalUsableArea) }} ha</td>
+              <td class="number desktop-cell">{{ data.waterPoints.length }}</td>
+            </tr>
+          </tfoot>
         </table>
-      </div>
-      <p v-else class="hint">Todavía no hay sectores. Para empezar, dibujar el primero.</p>
+        <p v-else class="hint empty">Todavía no hay sectores. Para empezar, dibujar el primero.</p>
+      </section>
+
+      <RouterLink
+        class="btn btn-primary draw-sector"
+        :to="{
+          name: 'new-sector',
+          params: { scenarioId: data.scenario.id },
+          query: keepSeason(route.query),
+        }"
+      >
+        Dibujar sector
+      </RouterLink>
 
       <AppModal v-if="addingSeason" title="Nueva campaña" @close="addingSeason = false">
         <AddSeason :scenario-id="data.scenario.id" :seasons="seasons" @created="onSeasonCreated">
@@ -317,60 +353,32 @@ watch(() => route.params.scenarioId, load, { immediate: true })
         </form>
       </AppModal>
     </template>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-.scenario-page {
-  max-width: 1100px;
-}
-
-.heading,
-.section-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.title {
+.season-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 10px;
+  align-items: flex-end;
+  gap: 8px;
 }
 
-h1 {
-  margin: 0;
-  font-size: 1.6rem;
-  letter-spacing: -0.025em;
+.season-row .grow {
+  min-width: 10rem;
 }
 
-h2 {
-  margin: 0;
-  font-size: 0.95rem;
+.draw-sector {
+  align-self: stretch;
 }
 
-.summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 4px 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.85rem;
+.grow {
+  flex: 1;
 }
 
-.summary strong {
-  color: var(--color-text);
-}
-
-.overview {
+.campaign {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
-  gap: 16px;
-  align-items: start;
-  margin: 20px 0 28px;
+  gap: 12px;
 }
 
 .map-box {
@@ -386,22 +394,30 @@ h2 {
 .map-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 8px 20px;
+  margin: 0;
   padding: 10px 16px;
+  border-top: 1px solid var(--color-border);
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: 0.9rem;
+  list-style: none;
 }
 
-.map-legend span {
+.map-legend li {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+}
+
+.map-legend .hint {
+  margin-left: auto;
+  font-size: 0.9rem;
 }
 
 .map-legend i {
   display: inline-block;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
 }
 
 .coverage-key {
@@ -410,51 +426,105 @@ h2 {
 }
 
 .water-key {
-  background: #2678a7;
+  background: #087fbb;
   border-radius: 50%;
 }
 
-.campaign {
-  display: grid;
-  gap: 6px;
-}
-
-.badge {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  font-size: 0.75rem;
-  font-weight: 400;
-}
-
-.season-bar {
+.section-heading {
   display: flex;
-  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
-.season-bar label {
-  font-size: 0.9rem;
+/* Celular: una fila por sector, que se toca entera */
+.sectors {
+  padding: 0;
+  overflow: hidden;
+}
+
+.sectors .section-heading {
+  padding: 14px 20px 10px;
+}
+
+.sectors h2 {
+  display: none;
+}
+
+.sector-table thead,
+.desktop-cell {
+  display: none;
+}
+
+.sector-table tbody tr,
+.sector-table tfoot tr {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 76px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--color-border);
+}
+
+.sector-table td,
+.sector-table th {
+  padding: 0;
+  border: 0;
+}
+
+.sector-table .name {
+  grid-column: 1;
+}
+
+.sector-table .area {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.sector-table .water-count {
+  grid-column: 1;
+  color: var(--color-text-muted);
+  text-align: left;
+}
+
+.sector-table tfoot tr {
+  min-height: 56px;
+}
+
+.sector-table tfoot th {
+  color: var(--color-text-muted);
+  font-size: 1rem;
   font-weight: 600;
 }
 
-.season-bar select {
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-surface);
+.row-link {
   color: var(--color-text);
-  font: inherit;
-  font-size: 0.9rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-decoration: none;
 }
 
-.section-heading {
-  margin-bottom: 10px;
+.row-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.sector-table .area {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.empty {
+  padding: 0 20px 16px;
+}
+
+.options {
+  display: grid;
+  gap: 12px;
 }
 
 .rename {
@@ -469,9 +539,118 @@ h2 {
   gap: 10px;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 767px) {
   .overview {
-    grid-template-columns: 1fr;
+    display: contents;
+  }
+
+  .hidden-mobile {
+    display: none;
+  }
+}
+
+/* Computadora: mapa y campaña lado a lado, y la tabla de sectores debajo */
+@media (min-width: 768px) {
+  .overview {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+    grid-template-areas: 'map campaign';
+    gap: 24px;
+    align-items: stretch;
+  }
+
+  .map-box {
+    grid-area: map;
+  }
+
+  .campaign {
+    grid-area: campaign;
+    align-content: start;
+    gap: 16px;
+  }
+
+  .draw-sector {
+    align-self: flex-end;
+  }
+
+  .sectors {
+    padding: 24px;
+  }
+
+  .sectors .section-heading {
+    padding: 0 0 12px;
+  }
+
+  .sectors h2 {
+    display: block;
+    font-size: 1.25rem;
+  }
+
+  .sector-table thead {
+    display: table-header-group;
+  }
+
+  .sector-table tbody tr,
+  .sector-table tfoot tr {
+    display: table-row;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .sector-table .water-count {
+    color: var(--color-text);
+  }
+
+  .sector-table td {
+    height: 58px;
+    padding: 10px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .sector-table .name {
+    display: table-cell;
+  }
+
+  .desktop-cell {
+    display: table-cell;
+  }
+
+  .row-link {
+    font-size: 1rem;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
+  .row-link::after {
+    display: none;
+  }
+
+  .sector-table .area {
+    font-size: 1rem;
+    font-weight: 400;
+  }
+
+  .sector-table tfoot th,
+  .sector-table tfoot td {
+    padding: 12px 10px;
+    border-top: 1.5px solid var(--color-border-strong);
+    color: var(--color-text);
+    font-weight: 700;
+    text-align: left;
+  }
+
+  .sector-table tfoot td {
+    text-align: right;
+  }
+}
+
+/* Pantallas medianas: con el menú lateral no entran dos columnas */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'map'
+      'campaign';
   }
 }
 </style>
