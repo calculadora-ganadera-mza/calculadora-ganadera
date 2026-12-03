@@ -264,8 +264,8 @@ watch(
 )
 onMounted(() => {
   map = L.map(container.value!, {
-    // La rueda baja la página; el zoom queda con + y − y con doble clic
-    scrollWheelZoom: false,
+    // La rueda hace zoom con el mouse encima del mapa; fuera de él baja la página
+    scrollWheelZoom: true,
     // En pantallas táctiles el mapa se mueve con dos dedos
     dragging: !touchScreen,
   })

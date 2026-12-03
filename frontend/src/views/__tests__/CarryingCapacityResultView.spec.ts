@@ -457,7 +457,7 @@ describe('Resultado de receptividad', () => {
     })
 
     const wrapper = await open()
-    // «Simular» está solo en el celular; se toma el nombre completo de cada botón
+    // Se toma el nombre completo de cada botón de guardar
     const buttons = wrapper.findAll('.save-actions button:not(.simulate-button)')
     expect(buttons.map(fullLabel)).toEqual(['Guardar como resultado de la campaña'])
 

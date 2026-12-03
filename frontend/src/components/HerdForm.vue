@@ -15,6 +15,9 @@ import HerdDataForm from './HerdDataForm.vue'
 
 const props = defineProps<{ season: Season; unitId: number }>()
 
+// edit: se tocó un campo. saved: los datos quedaron guardados.
+const emit = defineEmits<{ edit: []; saved: [] }>()
+
 const loading = ref(true)
 // La carga falló: no se muestra el formulario y se puede reintentar
 const loadError = ref('')
@@ -58,6 +61,7 @@ async function save(data: HerdData) {
       : await createHerd(props.season.id, { ...data, production_unit_id: props.unitId })
     herdId.value = herd.id
     saved.value = true
+    emit('saved')
   } catch (err) {
     error.value =
       err instanceof ApiError ? err.message : 'No se pudieron guardar los datos. Volver a intentar.'
@@ -70,7 +74,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="herd">
+  <div class="herd" @input="emit('edit')">
     <p v-if="loading">Cargando…</p>
     <div v-else-if="loadError" role="alert">
       <p class="error">{{ loadError }}</p>

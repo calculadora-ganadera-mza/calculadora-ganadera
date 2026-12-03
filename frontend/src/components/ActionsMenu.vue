@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 // Acciones de una pantalla: en la computadora quedan a la vista; en el celular,
 // detrás de «Opciones». Son los mismos botones en los dos casos.
@@ -25,6 +25,15 @@ function closeWithKeyboard() {
 function onFocusOut(event: FocusEvent) {
   if (!root.value?.contains(event.relatedTarget as Node | null)) close()
 }
+
+// En el iPhone tocar un botón no le da el foco, así que focusout no alcanza:
+// el menú también se cierra al tocar fuera de él
+function closeOnOutsideTap(event: PointerEvent) {
+  if (open.value && !root.value?.contains(event.target as Node)) close()
+}
+
+onMounted(() => document.addEventListener('pointerdown', closeOnOutsideTap))
+onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutsideTap))
 </script>
 
 <template>

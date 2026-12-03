@@ -23,6 +23,13 @@ async function signOut() {
   }
 }
 
+// El correo se corta en la @ si no entra en una línea
+const emailParts = computed(() => {
+  const email = auth.user?.email ?? ''
+  const at = email.lastIndexOf('@')
+  return at > 0 ? [email.slice(0, at), email.slice(at)] : [email, '']
+})
+
 // Secciones del menú. El ícono es el trazo de un SVG de 24x24. En el celular la
 // barra de abajo admite 5 destinos: Administración queda dentro de Cuenta.
 const items = [
@@ -112,7 +119,7 @@ function isActive(to: string): boolean {
     <div class="account">
       <div v-if="auth.user" class="user">
         <strong>{{ auth.user.name }}</strong>
-        <span>{{ auth.user.email }}</span>
+        <span>{{ emailParts[0] }}<wbr />{{ emailParts[1] }}</span>
       </div>
       <button type="button" class="logout" :disabled="loggingOut" @click="signOut">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

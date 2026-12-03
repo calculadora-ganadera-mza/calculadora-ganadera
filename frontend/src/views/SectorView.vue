@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { RouterLink, onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import ActionsMenu from '@/components/ActionsMenu.vue'
 import AppModal from '@/components/AppModal.vue'
 import FarmBreadcrumb from '@/components/FarmBreadcrumb.vue'
@@ -177,6 +177,13 @@ async function saveShape() {
   }
 }
 
+// Cambios del rodeo que todavía no se guardaron
+const herdUnsaved = ref(false)
+const UNSAVED_HERD = 'Hay cambios del rodeo sin guardar. ¿Salir sin guardarlos?'
+
+// Salir de la pantalla con cambios del rodeo sin guardar pide confirmación
+onBeforeRouteLeave(() => !herdUnsaved.value || window.confirm(UNSAVED_HERD))
+
 async function removeUnit() {
   const current = unit.value
   if (!current || !data.value) return
@@ -185,6 +192,8 @@ async function removeUnit() {
   actionError.value = ''
   try {
     await deleteProductionUnit(current.id)
+    // El rodeo se borró con el sector: salir no tiene que pedir confirmación
+    herdUnsaved.value = false
     await router.push({
       name: 'scenario',
       params: { scenarioId: data.value.scenario.id },
@@ -243,7 +252,7 @@ watch(
         <RouterLink
           v-if="season"
           class="btn btn-primary calculate-action"
-          :class="{ 'off-mobile': tab === 'herd' }"
+          :class="{ 'off-mobile': tab === 'herd' || editingShape }"
           :to="{
             name: 'carrying-capacity',
             query: { scenario: data.scenario.id, unit: unit.id, season: season.id },
@@ -301,7 +310,7 @@ watch(
           role="tab"
           class="water-tab"
           :aria-selected="tab === 'water' && !wide"
-          aria-controls="sector-water"
+          aria-controls="sector-summary"
           @click="tab = 'water'"
         >
           Aguadas
@@ -321,9 +330,9 @@ watch(
       <div
         id="sector-summary"
         role="tabpanel"
-        aria-labelledby="sector-tab-summary"
+        :aria-labelledby="tab === 'water' && !wide ? 'sector-tab-water' : 'sector-tab-summary'"
         class="summary-panel"
-        :class="{ 'on-mobile': tab !== 'herd', 'on-desktop': tab !== 'herd' }"
+        :class="{ shown: tab !== 'herd' }"
       >
         <dl
           class="panel stats"
@@ -401,7 +410,6 @@ watch(
           </section>
 
           <section
-            id="sector-water"
             class="panel water"
             :class="{ 'on-mobile': tab === 'water', locked: editingShape }"
             :inert="editingShape || undefined"
@@ -473,7 +481,14 @@ watch(
         class="panel herd-panel"
         :class="{ shown: tab === 'herd' }"
       >
-        <HerdForm v-if="season" :key="season.id" :season="season" :unit-id="unit.id" />
+        <HerdForm
+          v-if="season"
+          :key="season.id"
+          :season="season"
+          :unit-id="unit.id"
+          @edit="herdUnsaved = true"
+          @saved="herdUnsaved = false"
+        />
         <p v-else class="hint">El escenario no tiene una campaña para cargar el rodeo.</p>
       </section>
 
@@ -507,6 +522,11 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* En Rodeo el resumen no se ve, en el celular ni en la computadora */
+.summary-panel:not(.shown) {
+  display: none;
 }
 
 .stats {
@@ -713,15 +733,14 @@ watch(
 }
 
 @media (max-width: 767px) {
-  .summary-panel:not(.on-mobile),
   .stats:not(.on-mobile),
   .map-box:not(.on-mobile),
   .water:not(.on-mobile) {
     display: none;
   }
 
-  /* «Calcular receptividad» queda fijo abajo, siempre a mano. En Rodeo se
-     esconde, para guardar el rodeo antes de calcular */
+  /* «Calcular receptividad» queda fijo abajo, siempre a mano. Se esconde en
+     Rodeo, para guardar el rodeo antes de calcular, y al editar el contorno */
   .page .calculate-action.btn.btn-primary {
     position: fixed;
     left: 16px;
@@ -765,10 +784,6 @@ watch(
 
   .summary-panel {
     gap: 24px;
-  }
-
-  .summary-panel:not(.on-desktop) {
-    display: none;
   }
 
   .stats {
